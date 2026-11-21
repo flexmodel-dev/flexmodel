@@ -3,6 +3,7 @@ package dev.flexmodel.query;
 import dev.flexmodel.JsonUtils;
 
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 带类型的DSL合并构建器
@@ -12,6 +13,7 @@ public class TypedDSLMergeBuilder<T> {
   private final Class<T> entityClass;
   private Map<String, Object> dataMap;
   private T values;
+  private boolean ignoreNull;
 
   public TypedDSLMergeBuilder(DSLMergeBuilder delegate, Class<T> entityClass) {
     this.delegate = delegate;
@@ -25,6 +27,21 @@ public class TypedDSLMergeBuilder<T> {
     this.values = values;
     dataMap = JsonUtils.convertValue(values, Map.class);
     delegate.values(dataMap);
+    if (ignoreNull) {
+      dataMap.values().removeIf(Objects::isNull);
+    }
+    return this;
+  }
+
+  /**
+   * 忽略实体中值为 null 的字段（更新已有记录时保持数据库旧值）。
+   * 可在 values() 之前或之后调用。
+   */
+  public TypedDSLMergeBuilder<T> ignoreNull() {
+    this.ignoreNull = true;
+    if (dataMap != null) {
+      dataMap.values().removeIf(Objects::isNull);
+    }
     return this;
   }
 

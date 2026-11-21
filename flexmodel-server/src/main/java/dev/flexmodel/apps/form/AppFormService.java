@@ -8,6 +8,7 @@ import dev.flexmodel.apps.form.dto.*;
 import dev.flexmodel.apps.navigation.AppNavigationRepository;
 import dev.flexmodel.apps.navigation.dto.AppNavRecord;
 import dev.flexmodel.apps.navigation.dto.NavDestinationRecord;
+import dev.flexmodel.apps.navigation.dto.NavVisibilityRule;
 import dev.flexmodel.apps.record.AppRecordDiscussionRepository;
 import dev.flexmodel.apps.record.AppRecordHistoryRepository;
 import dev.flexmodel.codegen.entity.*;
@@ -68,6 +69,21 @@ public class AppFormService {
   private static final Set<String> VIEW_DATE_FIELD_TYPES = Set.of("DATE", "DATETIME");
   private static final Set<String> VIEW_ATTACHMENT_FIELD_TYPES = Set.of("FILE", "IMAGE", "AVATAR");
   private static final Set<String> FORM_ITEM_TYPES = Set.of("FIELD", "SECTION", "SUBFORM");
+  /**
+   * 功能权限目录：每项自带 id、名称、分组与类型，作为响应的元信息骨架。
+   * type 用于区分渲染形态，BUTTON 表示界面上的按钮类操作。
+   */
+  private static final List<AppFormFeaturePermission> FORM_FEATURE_CATALOG = List.of(
+    new AppFormFeaturePermission("create", "新增记录", "记录管理", "BUTTON", null, null),
+    new AppFormFeaturePermission("update", "编辑记录", "记录管理", "BUTTON", null, null),
+    new AppFormFeaturePermission("delete", "删除记录", "记录管理", "BUTTON", null, null),
+    new AppFormFeaturePermission("import", "导入记录", "数据流转", "BUTTON", null, null),
+    new AppFormFeaturePermission("export", "导出记录", "数据流转", "BUTTON", null, null),
+    new AppFormFeaturePermission("start-flow", "发起流程", "流程", "BUTTON", null, null)
+  );
+  private static final Set<String> FORM_FEATURE_IDS = FORM_FEATURE_CATALOG.stream()
+    .map(AppFormFeaturePermission::id).collect(Collectors.toUnmodifiableSet());
+  private static final Set<String> FORM_PERMISSION_MEMBER_TYPES = Set.of("USER", "ROLE", "ORGANIZATION");
   private static final Set<String> FORM_ITEM_WIDTHS = Set.of(
     "QUARTER", "THIRD", "HALF", "TWO_THIRDS", "THREE_QUARTERS", "FULL");
   private static final Set<String> FORM_CONTROL_SCENES = Set.of("CREATE", "UPDATE");
@@ -198,7 +214,10 @@ public class AppFormService {
     }
     Project project = requireAppProject(appId);
     ResolvedForm form = requireForm(appId, formName);
-    return toResponse(project, form.entity(), form.record());
+    AppFormResponse response = toResponse(project, form.entity(), form.record());
+    if (!dataAuthorization.isManager(appId)) return response;
+    AppFormLayoutRecord layout = form.record() == null ? null : form.record().layout();
+    return response.withFeaturePermissions(currentFeaturePermissions(layout));
   }
 
   public AppFormResponse createForm(String appId, AppFormCreateRequest request) {
@@ -232,7 +251,7 @@ public class AppFormService {
         .map(field -> toFieldRecord(field, fieldRecords.get(field.getName())))
         .toList(),
       new AppFormLayoutRecord(List.of()),
-      List.of(allView()));
+      List.of(allView()), AppFormReadScope.SELF);
     try {
       saveFormRecord(appId, record);
     } catch (RuntimeException caught) {
@@ -363,7 +382,7 @@ public class AppFormService {
       LocalDateTime.now(),
       entity.getFields().stream().map(field -> toFieldRecord(field, fieldRecords.get(field.getName()))).toList(),
       new AppFormLayoutRecord(List.of()),
-      List.of(allView()));
+      List.of(allView()), source.readScope());
     return new ImportForm(entity, record);
   }
 
@@ -485,7 +504,7 @@ public class AppFormService {
       LocalDateTime.now(),
       current.fields(),
       current.layout(),
-      current.viewTabs());
+      current.viewTabs(), current.readScope());
     saveFormRecord(appId, updated);
     return toResponse(project, entity, updated);
   }
@@ -523,21 +542,99 @@ public class AppFormService {
         .forEach(builtinFieldNames::add);
     }
     AppFormLayoutRecord layout = normalizeLayoutItems(appId, entity, request, builtinFieldNames);
+    layout = new AppFormLayoutRecord(layout.items(), layout.controls(),
+      current.layout() == null ? null : current.layout().featurePermissions());
     AppFormRecord updated = withLayout(current, layout);
     saveFormRecord(appId, updated);
     return toResponse(project, entity, updated);
   }
 
-  public AppFormResponse patchForm(String appId, String formName, AppFormPatchRequest request) {
+  /**
+   * 稀疏合并：请求中每项以 id 定位，只覆盖显式提供的字段；回到默认（启用 + 无授权成员）的项直接移除。
+   */
+  private AppFormLayoutRecord applyFeaturePermissions(AppFormLayoutRecord layout,
+                                                      List<AppFormFeaturePermission> changes) {
+    Map<String, AppFormFeaturePermission> stored = storedFeaturePermissions(layout);
+    for (AppFormFeaturePermission change : changes) {
+      if (change == null || !FORM_FEATURE_IDS.contains(change.id())
+        || (change.enabled() == null && change.members() == null)) {
+        throw new ValidationException("功能权限配置不合法");
+      }
+      AppFormFeaturePermission current = stored.get(change.id());
+      boolean enabled = change.enabled() != null ? change.enabled()
+        : current == null || current.enabled() == null || current.enabled();
+      List<NavVisibilityRule> members = change.members() != null
+        ? validateFeatureMembers(change.members())
+        : current == null || current.members() == null ? List.of() : current.members();
+      if (enabled && members.isEmpty()) stored.remove(change.id());
+      else stored.put(change.id(), new AppFormFeaturePermission(
+        change.id(), enabled, members.isEmpty() ? null : members));
+    }
+    List<AppFormFeaturePermission> result = stored.values().stream()
+      .sorted(Comparator.comparingInt(item -> catalogIndex(item.id()))).toList();
+    return new AppFormLayoutRecord(layoutItems(layout), layout == null ? null : layout.controls(),
+      result.isEmpty() ? null : result);
+  }
+
+  private int catalogIndex(String id) {
+    for (int i = 0; i < FORM_FEATURE_CATALOG.size(); i++) {
+      if (FORM_FEATURE_CATALOG.get(i).id().equals(id)) return i;
+    }
+    return FORM_FEATURE_CATALOG.size();
+  }
+
+  private List<NavVisibilityRule> validateFeatureMembers(List<NavVisibilityRule> members) {
+    if (members.size() > 800) throw new ValidationException("授权成员不能超过800项");
+    for (NavVisibilityRule member : members) {
+      if (member == null || member.type() == null || !FORM_PERMISSION_MEMBER_TYPES.contains(member.type())
+        || isBlank(member.id()) || member.id().length() > 255
+        || (Boolean.TRUE.equals(member.includeChildren()) && !"ORGANIZATION".equals(member.type()))) {
+        throw new ValidationException("授权成员配置不合法");
+      }
+    }
+    return members.stream().distinct().toList();
+  }
+
+  /**
+   * 响应视图：目录骨架 + 稀疏配置合成全量数组，每项都带显式 enabled / members 与元信息。
+   * 读到的结构可直接修改某个字段后原样 PATCH 回去。
+   */
+  private List<AppFormFeaturePermission> currentFeaturePermissions(AppFormLayoutRecord layout) {
+    Map<String, AppFormFeaturePermission> stored = storedFeaturePermissions(layout);
+    return FORM_FEATURE_CATALOG.stream().map(feature -> {
+      AppFormFeaturePermission saved = stored.get(feature.id());
+      boolean enabled = saved == null || saved.enabled() == null || saved.enabled();
+      List<NavVisibilityRule> members = saved == null || saved.members() == null ? List.of() : saved.members();
+      return new AppFormFeaturePermission(feature.id(), feature.label(), feature.group(), feature.type(),
+        enabled, members);
+    }).toList();
+  }
+
+  private Map<String, AppFormFeaturePermission> storedFeaturePermissions(AppFormLayoutRecord layout) {
+    Map<String, AppFormFeaturePermission> permissions = new LinkedHashMap<>();
+    if (layout != null && layout.featurePermissions() != null) {
+      for (AppFormFeaturePermission permission : layout.featurePermissions()) {
+        if (permission != null && FORM_FEATURE_IDS.contains(permission.id())) {
+          permissions.put(permission.id(), permission);
+        }
+      }
+    }
+    return permissions;
+  }
+
+  public synchronized AppFormResponse patchForm(String appId, String formName, AppFormPatchRequest request) {
     requireNotBuiltinForm(formName);
-    if (request == null || request.viewTabs() == null) {
-      throw new ValidationException("viewTabs 不能为空");
+    if (request == null || (request.viewTabs() == null && request.readScope() == null && request.featurePermissions() == null)) {
+      throw new ValidationException("至少提供视图配置、默认查看范围或功能权限配置");
     }
     Project project = requireAppProject(appId);
+    if (request.readScope() != null || request.featurePermissions() != null) dataAuthorization.requireManager(appId);
     ResolvedForm resolved = requireForm(appId, formName);
     EntityDefinition entity = resolved.entity();
     AppFormRecord current = resolved.record() == null ? defaultRecord(project, entity) : resolved.record();
-    List<AppFormViewTabRecord> viewTabs = normalizeViews(current, request.viewTabs());
+    List<AppFormViewTabRecord> viewTabs = request.viewTabs() == null ? current.viewTabs() : normalizeViews(current, request.viewTabs());
+    AppFormLayoutRecord layout = request.featurePermissions() == null ? current.layout()
+      : applyFeaturePermissions(current.layout(), request.featurePermissions());
     AppFormRecord updated = new AppFormRecord(
       current.name(),
       current.label(),
@@ -547,8 +644,8 @@ public class AppFormService {
       current.createdAt(),
       LocalDateTime.now(),
       current.fields(),
-      current.layout(),
-      viewTabs);
+      layout,
+      viewTabs, Objects.requireNonNullElse(request.readScope(), current.readScope()));
     saveFormRecord(appId, updated);
     return toResponse(project, entity, updated);
   }
@@ -1190,7 +1287,7 @@ public class AppFormService {
         LocalDateTime.now(),
         fields,
         withoutLayoutField(current.layout(), fieldName),
-        current.viewTabs()));
+        current.viewTabs(), current.readScope()));
     });
     eventBus.publish("graphql.refresh", new GraphQLRefreshEvent());
   }
@@ -1380,9 +1477,9 @@ public class AppFormService {
     String description = record == null ? "" : blankToDefault(record.description(), "");
     String displayField = record == null ? defaultDisplayField(entity) : record.displayField();
     String searchField = record == null ? displayField : record.searchField();
-    AppFormLayoutRecord layout = record == null || record.layout() == null
-      ? new AppFormLayoutRecord(List.of())
-      : record.layout();
+    AppFormLayoutRecord storedLayout = record == null ? null : record.layout();
+    AppFormLayoutRecord layout = new AppFormLayoutRecord(layoutItems(storedLayout),
+      storedLayout == null ? null : storedLayout.controls());
     List<AppFormViewTabRecord> viewTabs = storedViewTabs(record == null ? null : record.viewTabs());
     return new AppFormResponse(
       formName,
@@ -1398,7 +1495,7 @@ public class AppFormService {
         .map(field -> toFieldResponse(project.getId(), field, findFieldRecord(record, field.getName()).orElse(null)))
         .toList(),
       layout,
-      viewTabs);
+      viewTabs, record == null ? AppFormReadScope.SELF : record.readScope(), null);
   }
 
   /**
@@ -1493,7 +1590,7 @@ public class AppFormService {
       project.getUpdatedAt(),
       entity.getFields().stream().map(field -> toFieldRecord(field, null)).toList(),
       new AppFormLayoutRecord(List.of()),
-      List.of(allView()));
+      List.of(allView()), AppFormReadScope.SELF);
   }
 
   private String defaultDisplayField(EntityDefinition entity) {
@@ -1511,7 +1608,7 @@ public class AppFormService {
       LocalDateTime.now(),
       fields,
       record.layout(),
-      record.viewTabs());
+      record.viewTabs(), record.readScope());
   }
 
   private java.util.Optional<AppFormRecord> findFormRecord(String appId, String formName) {
@@ -1569,7 +1666,7 @@ public class AppFormService {
     if (row.getContent() == null) {
       return new AppFormRecord(
         row.getName(), row.getName(), "",
-        null, null, null, null, List.of(), new AppFormLayoutRecord(List.of()), List.of());
+        null, null, null, null, List.of(), new AppFormLayoutRecord(List.of()), List.of(), AppFormReadScope.SELF);
     }
     return JsonUtils.convertValue(row.getContent(), AppFormRecord.class);
   }
@@ -1589,8 +1686,7 @@ public class AppFormService {
     LinkedHashSet<String> usedFieldNames = new LinkedHashSet<>();
     Set<String> subformKeys = new LinkedHashSet<>();
     List<AppFormItemRecord> items = request.items().stream()
-      .map(item -> normalizeLayoutItem(
-        appId, fieldNames, item, usedFieldNames, subformKeys))
+      .map(item -> normalizeLayoutItem(appId, fieldNames, item, usedFieldNames, subformKeys))
       .toList();
     if (items.stream().noneMatch(item -> "FIELD".equals(item.type()))) {
       throw new ValidationException("表单布局必须包含字段");
@@ -1842,7 +1938,7 @@ public class AppFormService {
       LocalDateTime.now(),
       record.fields(),
       layout,
-      record.viewTabs());
+      record.viewTabs(), record.readScope());
   }
 
   private AppFormRecord withViewTabs(AppFormRecord record, List<AppFormViewTabRecord> viewTabs) {
@@ -1856,7 +1952,7 @@ public class AppFormService {
       LocalDateTime.now(),
       record.fields(),
       record.layout(),
-      viewTabs);
+      viewTabs, record.readScope());
   }
 
   private java.util.Optional<AppFormItemRecord> findLayoutFieldItem(
@@ -1877,7 +1973,7 @@ public class AppFormService {
     }
     return new AppFormLayoutRecord(layoutItems(layout).stream()
       .filter(item -> !"FIELD".equals(item.type()) || !fieldName.equals(item.name()))
-      .toList(), controls);
+      .toList(), controls, layout == null ? null : layout.featurePermissions());
   }
 
   private List<AppFormItemRecord> layoutItems(AppFormLayoutRecord layout) {

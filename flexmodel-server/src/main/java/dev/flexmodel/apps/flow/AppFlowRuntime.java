@@ -271,7 +271,8 @@ public class AppFlowRuntime implements DurableFlowListener {
       if (!childForm.isBlank()) {
         childRecord = Objects.toString(childInput.get("recordId"), childForm.equals(text(run, "form_name")) ? text(run, "record_id") : "");
         if (childRecord.isBlank()) throw new ValidationException("子流程需要通过输入 recordId 映射其关联表单记录");
-        childSnapshot = records.snapshot(appId, childForm, childRecord);
+        String snapshotRecord = childRecord;
+        childSnapshot = asPrincipal(run, () -> records.snapshot(appId, childForm, snapshotRecord));
       }
       Map<String, Object> childVariables = new LinkedHashMap<>();
       childVariables.putAll(Map.of("input", childInput, "trigger", Map.of("type", "SUBFLOW"), "context", Map.of("instanceId", childId, "rootInstanceId", state.rootId(appId, run), "principal", text(run, "principal"), "initiator", text(run, "initiator")), "nodes", Map.of(), "nodeMembers", Map.of(), "__runId", childId, "__rootRunId", state.rootId(appId, run)));
@@ -290,15 +291,10 @@ public class AppFlowRuntime implements DurableFlowListener {
       return;
     }
     Map<String, Object> input = copy(variables);
-    Object output;
-    String actor = current.getUserId();
     String rootRunId = rootRun(appId, run);
-    current.setUserId(text(run, "principal"));
-    try {
-      output = AppFlowRecordContext.as(rootRunId, () -> historyContext.as(new Snapshot(rootRunId, taskId, text(run, "initiator")), () -> messages.businessEffect(appId, taskId, () -> records.execute(appId, cfg, variables))));
-    } finally {
-      current.setUserId(actor);
-    }
+    Object output = asPrincipal(run, () -> AppFlowRecordContext.as(rootRunId,
+      () -> historyContext.as(new Snapshot(rootRunId, taskId, text(run, "initiator")),
+        () -> messages.businessEffect(appId, taskId, () -> records.execute(appId, cfg, variables)))));
     var outputs = new LinkedHashMap<>(object(variables.get("nodes")));
     outputs.put(nodeKey, output);
     variables.put("nodes", outputs);
@@ -309,6 +305,20 @@ public class AppFlowRuntime implements DurableFlowListener {
 
   public String rootRun(String appId, Map<String, Object> run) {
     return state.rootId(appId, run);
+  }
+
+  private <T> T asPrincipal(Map<String, Object> run, java.util.function.Supplier<T> action) {
+    String actor = current.getUserId();
+    boolean signedIn = current.isAuthenticatedUser();
+    String principal = text(run, "principal");
+    current.setUserId(principal);
+    current.setAuthenticatedUser(!principal.isBlank() && principal.equals(text(run, "initiator")));
+    try {
+      return action.get();
+    } finally {
+      current.setUserId(actor);
+      current.setAuthenticatedUser(signedIn);
+    }
   }
 
   public void log(String appId, String id, String runId, Map<String, Object> node, Map<String, Object> input, Object output, Map<String, Object> variables) {

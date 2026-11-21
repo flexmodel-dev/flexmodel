@@ -1,6 +1,7 @@
 package dev.flexmodel.apps.record;
 
 import dev.flexmodel.JsonUtils;
+import dev.flexmodel.apps.dataauthorization.AppRecordVisibility;
 import dev.flexmodel.apps.form.AppFormService;
 import dev.flexmodel.apps.form.dto.*;
 import dev.flexmodel.common.SessionContext;
@@ -15,21 +16,22 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class AppRecordServiceTest {
 
   @Test
-  void findRecordsExpandsReferenceFields() {
+  void findRecordsDoesNotExpandReferencesBeforeAuthorization() {
     AppFormFieldResponse nameField = new AppFormFieldResponse(
       "name", "Name", "TEXT", true, false, null, null);
     AppFormFieldResponse referenceField = new AppFormFieldResponse(
       "customer_id", "Customer", "REFERENCE", false, false, null, "customer");
     AppFormResponse form = new AppFormResponse(
       "orders", "Orders", "", "name", "name", true, false,
-      LocalDateTime.now(), LocalDateTime.now(), List.of(nameField, referenceField), null, List.of());
+      LocalDateTime.now(), LocalDateTime.now(), List.of(nameField, referenceField), null, List.of(), null);
     RecordingDataService dataService = new RecordingDataService();
-    AppRecordService service = new AppRecordService();
+    AppRecordService service = service();
     service.appFormService = new StubAppFormService(form);
     service.dataService = dataService;
     service.sessionContext = new SessionContext();
@@ -37,7 +39,7 @@ class AppRecordServiceTest {
     service.findRecords(
       "app", "orders", 1, 20, null, null, null, null, null, null, null, null);
 
-    assertEquals(List.of("customer_id"), dataService.expand);
+    assertNull(dataService.expand);
   }
 
   @Test
@@ -49,14 +51,14 @@ class AppRecordServiceTest {
     AppFormResponse orderForm = new AppFormResponse(
       "orders", "Orders", "", "name", "name", true, false,
       LocalDateTime.now(), LocalDateTime.now(), List.of(orderName, customerReference),
-      layout("name", "customer_id"), List.of());
+      layout("name", "customer_id"), List.of(), null);
     AppFormFieldResponse customerName = new AppFormFieldResponse(
       "name", "Name", "TEXT", true, false, null, null);
     AppFormResponse customerForm = new AppFormResponse(
       "customer", "Customer", "", "name", "name", true, false,
-      LocalDateTime.now(), LocalDateTime.now(), List.of(customerName), null, List.of());
+      LocalDateTime.now(), LocalDateTime.now(), List.of(customerName), null, List.of(), null);
     RenderingDataService dataService = new RenderingDataService();
-    AppRecordService service = new AppRecordService();
+    AppRecordService service = service();
     service.appFormService = new StubAppFormService(Map.of(
       "orders", orderForm,
       "customer", customerForm));
@@ -83,9 +85,9 @@ class AppRecordServiceTest {
     AppFormResponse form = new AppFormResponse(
       "orders", "Orders", "", "name", "name", true, false,
       LocalDateTime.now(), LocalDateTime.now(), List.of(nameField, secretField),
-      layout("name"), List.of());
+      layout("name"), List.of(), null);
     RenderingDataService dataService = new RenderingDataService();
-    AppRecordService service = new AppRecordService();
+    AppRecordService service = service();
     service.appFormService = new StubAppFormService(form);
     service.dataService = dataService;
     service.sessionContext = new SessionContext();
@@ -105,9 +107,9 @@ class AppRecordServiceTest {
       "orders", "Orders", "", "name", "name", true, false,
       LocalDateTime.now(), LocalDateTime.now(), List.of(nameField), null,
       List.of(new AppFormViewTabRecord("zhang", "张姓", Map.of(
-        "_and", List.of(Map.of("name", Map.of("_contains", "张")))))));
+        "_and", List.of(Map.of("name", Map.of("_contains", "张")))))), null);
     RecordingDataService dataService = new RecordingDataService();
-    AppRecordService service = new AppRecordService();
+    AppRecordService service = service();
     service.appFormService = new StubAppFormService(form);
     service.dataService = dataService;
     service.sessionContext = new SessionContext();
@@ -127,9 +129,9 @@ class AppRecordServiceTest {
       "orders", "Orders", "", "name", "name", true, false,
       LocalDateTime.now(), LocalDateTime.now(), List.of(nameField), null,
       List.of(new AppFormViewTabRecord("zhang", "张姓", Map.of(
-        "_and", List.of(Map.of("name", Map.of("_contains", "张")))))));
+        "_and", List.of(Map.of("name", Map.of("_contains", "张")))))), null);
     RecordingDataService dataService = new RecordingDataService();
-    AppRecordService service = new AppRecordService();
+    AppRecordService service = service();
     service.appFormService = new StubAppFormService(form);
     service.dataService = dataService;
     service.sessionContext = new SessionContext();
@@ -147,14 +149,25 @@ class AppRecordServiceTest {
       "name", "Name", "TEXT", true, false, null, null);
     AppFormResponse form = new AppFormResponse(
       "orders", "Orders", "", "name", "name", true, false,
-      LocalDateTime.now(), LocalDateTime.now(), List.of(nameField), null, List.of());
-    AppRecordService service = new AppRecordService();
+      LocalDateTime.now(), LocalDateTime.now(), List.of(nameField), null, List.of(), null);
+    AppRecordService service = service();
     service.appFormService = new StubAppFormService(form);
     service.dataService = new RecordingDataService();
     service.sessionContext = new SessionContext();
 
     assertThrows(dev.flexmodel.common.ValidationException.class, () -> service.findRecords(
       "app", "orders", 1, 20, null, null, null, "unknown", null, null, null, null));
+  }
+
+  private AppRecordService service() {
+    AppRecordService service = new AppRecordService();
+    service.visibility = new AppRecordVisibility() {
+      @Override
+      public String filter(String appId, AppFormResponse form, String filter) {
+        return filter;
+      }
+    };
+    return service;
   }
 
   private static final class StubAppFormService extends AppFormService {

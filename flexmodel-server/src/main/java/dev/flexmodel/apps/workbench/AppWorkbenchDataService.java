@@ -6,8 +6,6 @@ import dev.flexmodel.apps.form.dto.AppFormFieldResponse;
 import dev.flexmodel.apps.record.AppRecordService;
 import dev.flexmodel.apps.workbench.dto.*;
 import dev.flexmodel.common.ValidationException;
-import dev.flexmodel.common.config.EngineConfig;
-import dev.flexmodel.data.DataService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
@@ -29,9 +27,6 @@ public class AppWorkbenchDataService {
 
   @Inject
   AppRecordService appRecordService;
-
-  @Inject
-  DataService dataService;
 
   public WorkbenchComponentDataResponse findComponentData(
     String appId,
@@ -114,15 +109,7 @@ public class AppWorkbenchDataService {
     int limit
   ) {
     var form = appFormService.findForm(appId, formName);
-    String datasourceName = form.builtin()
-      ? EngineConfig.SYSTEM_DS_KEY
-      : null;
-    if (datasourceName == null) {
-      return dataService.aggregateRecords(
-        appId, formName, dimensionField, measureField, aggregation, limit);
-    }
-    return dataService.aggregateRecords(
-      appId, datasourceName, formName, dimensionField, measureField, aggregation, limit);
+    return appRecordService.aggregateRecords(appId, form, dimensionField, measureField, aggregation, null, limit);
   }
 
   private Number numberValue(Map<String, Object> row, String key) {

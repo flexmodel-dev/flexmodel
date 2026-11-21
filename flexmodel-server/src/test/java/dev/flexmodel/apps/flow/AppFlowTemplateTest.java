@@ -40,7 +40,7 @@ class AppFlowTemplateTest {
         field.name(), field.label(), field.type(), field.required(), field.builtin(),
         field.options(), field.referenceForm())).toList();
       forms.put(form.name(), new AppFormResponse(form.name(), form.label(), form.description(),
-        form.displayField(), form.searchField(), true, false, null, null, fields, null, List.of()));
+        form.displayField(), form.searchField(), true, false, null, null, fields, null, List.of(), null));
     }
     compiler.appFormService = new AppFormService() {
       @Override

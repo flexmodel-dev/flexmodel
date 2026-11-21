@@ -33,12 +33,19 @@ public class AppDataAuthorizationService {
   @Inject
   DirectoryService directoryService;
 
+  public boolean isManager(String appId) {
+    Project project = projectService.findProject(appId);
+    return project != null && project.getParentProjectId() == null && !"default".equals(appId)
+      && context.isAuthenticatedUser() && context.getUserId() != null
+      && context.getUserId().equals(project.getOwnerId());
+  }
+
   public Project requireManager(String appId) {
     Project project = projectService.findProject(appId);
     if (project == null || project.getParentProjectId() != null || "default".equals(appId))
       throw new NotFoundException("应用不存在");
-    if (context.getUserId() == null || !context.getUserId().equals(project.getOwnerId()))
-      throw new ForbiddenException("只有应用所有者可以管理数据权限");
+    if (!isManager(appId))
+      throw new ForbiddenException("只有应用所有者可以管理表单权限");
     return project;
   }
 

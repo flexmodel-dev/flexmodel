@@ -29,7 +29,7 @@ class AppTransferPlannerTest {
   }
   AppFormResponse form(String name, AppFormFieldResponse... fields) {
     return new AppFormResponse(name, name, "", "name", "name", true, false, LocalDateTime.of(2026, 1, 1, 0, 0), null,
-      List.of(fields), new AppFormLayoutRecord(List.of()), List.of());
+      List.of(fields), new AppFormLayoutRecord(List.of()), List.of(), null);
   }
   SheetData sheet(String name, String[]... rows) {
     return new SheetData(name, Arrays.stream(rows).map(row -> Arrays.stream(row).map(value -> new CellValue(value, value, "STRING")).toList()).toList());

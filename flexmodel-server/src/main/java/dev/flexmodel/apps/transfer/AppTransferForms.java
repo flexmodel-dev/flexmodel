@@ -39,7 +39,7 @@ public class AppTransferForms {
           field.options(), parent, field.locked(), field.extension(), field.config());
       }).toList();
       result.put(form.name(), new AppFormResponse(form.name(), form.label(), form.description(), form.displayField(), form.searchField(),
-        form.managed(), form.builtin(), form.createdAt(), form.updatedAt(), fields, form.layout(), form.viewTabs()));
+        form.managed(), form.builtin(), form.createdAt(), form.updatedAt(), fields, form.layout(), form.viewTabs(), form.readScope(), form.featurePermissions()));
     }
     return result;
   }

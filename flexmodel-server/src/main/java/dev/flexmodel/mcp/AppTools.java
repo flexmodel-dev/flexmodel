@@ -363,7 +363,7 @@ public class AppTools {
     try {
       access.requireApp(appId, true);
       return JsonUtils.toJsonString(appFormService.patchForm(
-        appId, formName, new AppFormPatchRequest(parseViews(viewsJson))));
+        appId, formName, new AppFormPatchRequest(parseViews(viewsJson), null)));
     } catch (Exception exception) {
       log.error("save_app_form_views failed, appId={}, formName={}", appId, formName, exception);
       return "Error: save_app_form_views failed - " + exception.getMessage();

@@ -9,7 +9,6 @@ import dev.flexmodel.common.ProjectUnitOfWork;
 import dev.flexmodel.common.SessionContext;
 import dev.flexmodel.common.ValidationException;
 import dev.flexmodel.common.persistence.ServerSessions;
-import dev.flexmodel.data.DataService;
 import dev.flexmodel.project.ProjectService;
 import dev.flexmodel.session.SessionFactory;
 import dev.flexmodel.sql.JdbcSchemaProvider;
@@ -38,7 +37,6 @@ public class AppTransferService {
   @Inject ServerSessions sessions;
   @Inject SessionFactory factory;
   @Inject ProjectUnitOfWork transactions;
-  @Inject DataService data;
 
   String authorize(String appId) {
     if (!context.isAuthenticatedUser() || context.getUserId() == null || context.getUserId().isBlank())
@@ -171,7 +169,7 @@ public class AppTransferService {
         };
         String sort = records.buildSort(form, selection.sortField(), selection.sortOrder());
         for (int page = 1; ; page++) {
-          List<Map<String, Object>> rows = data.findRecords(appId, projects.resolveDatabaseName(appId), form.name(), page, 200, filter, stableSort(sort), List.of());
+          List<Map<String, Object>> rows = records.exportRows(appId, form, page, 200, filter, stableSort(sort));
           for (var row : rows) add(collected, queue, form.name(), row, total);
           if (rows.size() < 200) break;
         }
@@ -204,7 +202,7 @@ public class AppTransferService {
           String filter = JsonUtils.toJsonString(Map.of(item.referenceField(), Map.of("_eq", current.row().get("id"))));
           collected.computeIfAbsent(child.name(), ignored -> new LinkedHashMap<>());
           for (int page = 1; ; page++) {
-            var rows = data.findRecords(appId, projects.resolveDatabaseName(appId), child.name(), page, 200, filter, stableSort("[]"), List.of());
+            var rows = records.exportRows(appId, child, page, 200, filter, stableSort("[]"));
             for (var row : rows) add(collected, queue, child.name(), row, total);
             if (rows.size() < 200) break;
           }
@@ -218,9 +216,9 @@ public class AppTransferService {
         if (target == null) continue; // System directories always remain external IDs.
         String id = String.valueOf(current.row().get(field.name()));
         if (!expanded.add("reference/" + target.name() + "/" + id)) continue;
-        var row = data.findOneRecord(appId, target.name(), id, List.of());
-        if (row == null) fail("导出引用记录已不存在: " + field.label());
-        add(collected, queue, target.name(), row, total, false);
+        String filter = JsonUtils.toJsonString(Map.of("id", Map.of("_eq", id)));
+        var rows = records.exportRows(appId, target, 1, 1, filter, null);
+        if (!rows.isEmpty()) add(collected, queue, target.name(), rows.getFirst(), total, false);
       }
     }
     if (collected.size() > MAX_FORMS) fail("关联表单数量超过 20 个");

@@ -19,7 +19,7 @@ class AppRecordHistoryDiffTest {
 
   private static AppFormResponse form(AppFormFieldResponse... fields) {
     return new AppFormResponse("orders", "订单", "", "name", "name", true, false,
-      LocalDateTime.now(), LocalDateTime.now(), List.of(fields), null, List.of());
+      LocalDateTime.now(), LocalDateTime.now(), List.of(fields), null, List.of(), null);
   }
 
   private static Map<String, Object> record(Object... pairs) {

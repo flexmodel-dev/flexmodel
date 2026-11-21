@@ -1,6 +1,7 @@
 package dev.flexmodel.mcp;
 
 import dev.flexmodel.JsonUtils;
+import dev.flexmodel.apps.dataauthorization.AppRawDataAccess;
 import dev.flexmodel.common.dto.PageDTO;
 import dev.flexmodel.data.DataService;
 import dev.langchain4j.agent.tool.P;
@@ -21,6 +22,9 @@ import java.util.Map;
 @Slf4j
 @ApplicationScoped
 public class DataTools {
+  @Inject
+  AppRawDataAccess appRawDataAccess;
+
 
   @Inject
   DataService dataService;
@@ -64,6 +68,7 @@ public class DataTools {
       projectId, modelName, page, size, filter, sort);
     try {
       access.requireDirectory();
+      appRawDataAccess.requireNonAppProject(projectId);
       String filterParam = (filter == null || filter.isBlank()) ? null : filter;
       String sortParam = (sort == null || sort.isBlank()) ? null : sort;
       PageDTO<Map<String, Object>> result = dataService.findPagingRecords(
@@ -88,6 +93,7 @@ public class DataTools {
     log.info("get_record called, projectId={}, modelName={}, recordId={}", projectId, modelName, recordId);
     try {
       access.requireDirectory();
+      appRawDataAccess.requireNonAppProject(projectId);
       Map<String, Object> record = dataService.findOneRecord(projectId, modelName, recordId, null);
       if (record == null) {
         return "Error: Record not found: " + recordId;
@@ -118,6 +124,7 @@ public class DataTools {
     log.info("create_record called, projectId={}, modelName={}, recordJson={}", projectId, modelName, recordJson);
     try {
       access.requireDirectory();
+      appRawDataAccess.requireNonAppProject(projectId);
       Map<String, Object> data = JsonUtils.parseToObject(recordJson, Map.class);
       Map<String, Object> created = dataService.createRecord(projectId, modelName, data);
       return "Record created: " + JsonUtils.toJsonString(created);
@@ -145,8 +152,9 @@ public class DataTools {
       projectId, modelName, recordId, recordJson);
     try {
       access.requireDirectory();
+      appRawDataAccess.requireNonAppProject(projectId);
       Map<String, Object> data = JsonUtils.parseToObject(recordJson, Map.class);
-      Map<String, Object> updated = dataService.updateRecord(projectId, modelName, recordId, data);
+      Map<String, Object> updated = dataService.updateRecordIgnoreNull(projectId, modelName, recordId, data);
       return "Record updated: " + JsonUtils.toJsonString(updated);
     } catch (Exception e) {
       log.error("update_record failed, projectId={}, modelName={}, recordId={}", projectId, modelName, recordId, e);
@@ -163,6 +171,7 @@ public class DataTools {
     log.info("delete_record called, projectId={}, modelName={}, recordId={}", projectId, modelName, recordId);
     try {
       access.requireDirectory();
+      appRawDataAccess.requireNonAppProject(projectId);
       dataService.deleteRecord(projectId, modelName, recordId);
       return "Record deleted: " + recordId;
     } catch (Exception e) {

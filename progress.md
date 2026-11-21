@@ -1,3 +1,70 @@
+## Engine - 实体类更新区分全字段与忽略 null（feat-203，2026-11-21）
+
+- 背景：`TypedDSLUpdateBuilder.values(T)` 经 Jackson 把实体转 Map，null 字段变成显式 `key→null`，底层
+  `SqlDataService.updateById` 按 key 存在性生成 SET 列，实体更新恒为全字段覆盖；调用方无法表达「只更新我赋过值的字段」。
+- 改动（引擎 3 文件 + server 1 行）：
+    - `TypedDSLUpdateBuilder.ignoreNull()`：过滤实体转换后 Map 的 null 值；`values()` 前后均可调用，之后调用时经
+      `DSLUpdateBuilder.removeNullValues()`（新增包级方法）清理已 `putAll` 进 delegate 的 null 列。
+    - `TypedDSLMergeBuilder.ignoreNull()`：同语义；`DSLMergeBuilder.values()` 持同一 Map 引用，直接过滤即生效。
+    - `mcp/DataTools.update_record`：原文档声明 partial update 但实际调用全量 `updateRecord`（未传字段被清空），
+      改调 `updateRecordIgnoreNull` 与文档一致。
+- 已知限制：`ignoreNull()` 会连带过滤 `set(field, null)` 的显式置空（语义即忽略一切 null），javadoc 已注明；
+  不加 `ignoreNull()` 时行为与既有完全一致，现有约 15 处 `values(entity)` 调用方不受影响。
+- 验证：`flexmodel-core` 测试 99/99；`flexmodel-core-sqlite` 集成 35/35（新增 `testTypedUpdateIgnoreNull`：
+  update ignoreNull 保持旧值 / 默认覆盖写 NULL / merge ignoreNull 同理，SQL 日志确认 SET 仅含非 null 列）；
+  全模块 `mvn compile -pl '!flexmodel-engine/flexmodel-maven-plugin'` 通过。未执行 git commit/push。
+
+## Apps - 权限页签样式与功能开关持久化（feat-202，2026-11-20）
+
+- 「功能权限 / 数据权限」主页签改为下划线样式，沿用个人信息页的触发器和选中态样式，弹窗内表单页签保持原样。
+- 功能开关改为持久化：`AppFormLayoutRecord.featurePermissions` 保存偏离默认的项（启用 +
+  无授权成员为默认，默认项不落库）；布局保存、区块改名/删字段时保留该配置，表单详情的 layout 中不暴露权限字段。
+- 按用户反馈调整接口设计：移除顶部「保存」按钮和 `PUT .../feature-permissions/enabled`，功能启用状态和授权成员统一走
+  `PATCH /apps/{appId}/forms/{formName}`，入参 `{"permissions":[{"id":"start-flow","enabled":true,"members":[...]}]}`；
+  `enabled` 与 `members` 可单独提交、未提交字段保持原状，`members` 为空数组表示清除授权。同时移除旧
+  `PUT /{formName}/feature-permissions/{target}` 接口及其 service 方法，成员校验逻辑并入 `patchForm`。开关切换即自动保存，成员配置弹窗也走同一
+  PATCH 接口；失败自动回滚。权限页 Playwright 6/6（含刷新恢复）、后端功能权限接口测试 1/1、服务端编译和前端生产构建通过。
+- 按「AI 友好」重构数据结构：删除 `AppFormFeaturePermissions` 包装类及两张平行 Map，新增
+  `AppFormFeaturePermission(id, label, group, type, enabled, members)` 统一 DTO，存储 / PATCH 入参 /
+  表单详情响应三处共用同一数组形状。表单详情返回全量 6 项（含目录元信息 group/type 与显式 enabled/members），AI
+  可直接读取、改一个字段后原样 PATCH 回去；存储仍稀疏，只保存偏离默认的项。前端按 group 分组渲染，type=BUTTON 显示「按钮」Badge。权限页
+  Playwright 6/6、后端接口测试 1/1、服务端编译与前端生产构建通过。
+- 风险：仓库根目录与服务端 `.env` 将项目库模板指向 MySQL，直接运行 `AppDataAuthorizationResourceTest` 会在夹具创建时
+  500；本次以 `FLEXMODEL_PROJECT_URL_TEMPLATE` 覆盖为 SQLite 后运行。全类 5 项中 3 项通过，另外两项在记录详情 GET 处返回
+  404，与本次功能权限改动无关，需后续单独排查。
+
+## Apps - 功能权限开关与样式调整（feat-202，2026-11-20）
+
+- 按参考图调整功能权限页：分组标题移到卡片外并加粗，卡片内每行左侧放置蓝色开关，中间为功能名称，右侧显示「所有用户 /
+  指定成员 · N 项」及箭头；关闭开关后显示「已停用」并禁用该行的配置入口。
+- 后端接口仍只保存授权成员，不提供启用字段，开关状态仅在页面内生效、刷新后恢复默认开启；页面文案已注明暂不持久化。原成员选择弹窗与保存流程不变。
+- 数据权限页与功能权限统一了卡片风格：「默认查看范围」「额外授权」标题移到卡片外并加粗，卡片内用分隔线划分说明、选项和操作区；当前查看范围选项高亮，规则列表按行展示状态、授权统计与操作按钮。原有保存和编辑流程不变。
+- 验证：`flexmodel-apps-ui` TypeScript 编译与生产构建通过（默认 Windows 临时目录被系统拒绝，改用项目内临时目录后成功），权限页
+  Playwright 5/5，`git diff --check` 通过。
+
+## Apps - 表单功能权限范围与列表（feat-202，2026-11-20）
+
+- 功能权限沿用纵向列表，按记录管理、数据流转、流程分组，提供新增、编辑、删除、导入、导出和发起流程六项。每行显示授权范围，点击「配置」打开成员选择。功能清单由服务端提供，界面根据清单展示各项。
+- 移除分栏和子表区块的功能配置及布局标识。既有导入、导出配置继续读取，旧布局可正常读取。功能权限当前仅保存配置。
+
+## Apps - 表单权限管理设置（feat-202，2026-11-20）
+
+- 单张业务表单从「表单设置 → 权限管理」进入，默认打开「功能权限」；「数据权限」承载默认查看范围和额外授权配置。
+- 应用所有者可分别为分栏、子表区块、导入和导出配置成员，复用用户、角色和组织选择器。配置存入表单元数据，区块通过稳定标识关联，改名或重排后仍有效。详情页没有独立的配置项，功能权限当前仅保存配置。
+- Windows 下执行 `bash ./init.sh` 遇到 WSL `E_ACCESSDENIED`，通过原生 Maven 执行全模块编译和引擎检查，core、codegen、graphql
+  合计 111/111。SQLite 定向接口 1/1，权限页 Playwright 5/5，Vitest 66/66，前端生产构建通过（临时目录指向前端项目 `.tmp`）。扩展
+  `settings` 测试 1/7，前端 HEAD 隔离复跑同样 1/7，6 项既有断言失配。
+
+## Apps - 表单默认查看范围（feat-201，2026-11-20）
+
+- 应用所有者通过「表单设置 → 数据权限」保存 `readScope`：仅本人、本部门（任一共同直属部门）或应用内可见。未配置默认仅本人；内置系统表单不变，额外授权仍只保存配置。
+- 行过滤用于列表、详情、主子表、视图、引用、统计、历史和 Excel 导出，并接入应用流程数据读取；编辑和删除仍限定记录所有者。通用
+  REST、GraphQL、MCP、FML 和 WebSocket 不再直接提供应用表单数据，通用非应用项目不变。
+- `bash ./init.sh` 全模块编译及引擎测试通过（WSL 无 Node，跳过可选旧管理端 E2E）；SQLite 项目 URL 覆盖下服务端定向 37/37。权限页
+  Playwright 4/4，Vitest 66/66，前端 TypeScript 和非压缩构建通过。默认压缩构建遇 Windows esbuild 临时文件权限错误。扩展服务端检查发现已移除的
+  Functions 端点返回 404，应用包流程验证还遇到 `archive` 非空约束问题。
+- 未回填历史所有者；附件存储、流程参与者快照和应用所有者/管理员整包备份分别沿用各自权限。未提交代码。
+
 ## Apps - 工作台产品化改造：两栏布局、真实知会与可处理待办（feat-196 后续，2026-11-18）
 
 - 起因是产品层面评审：原四卡单列等权重堆叠，行动入口「我的应用」排第三、AI 输入框独占整行、已知会为固定值

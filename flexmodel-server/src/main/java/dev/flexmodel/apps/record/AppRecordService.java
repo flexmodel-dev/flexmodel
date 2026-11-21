@@ -1,6 +1,7 @@
 package dev.flexmodel.apps.record;
 
 import dev.flexmodel.JsonUtils;
+import dev.flexmodel.apps.dataauthorization.AppRecordVisibility;
 import dev.flexmodel.apps.form.AppFieldRules;
 import dev.flexmodel.apps.form.AppFormService;
 import dev.flexmodel.apps.form.dto.*;
@@ -16,6 +17,7 @@ import dev.flexmodel.system.SystemRecordService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.ClientErrorException;
+import jakarta.ws.rs.ForbiddenException;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
@@ -44,6 +46,9 @@ public class AppRecordService {
 
   @Inject
   DataService dataService;
+
+  @Inject
+  AppRecordVisibility visibility;
 
   @Inject
   SessionContext sessionContext;
@@ -85,8 +90,7 @@ public class AppRecordService {
     String filter = buildFilter(form.response(), search, viewTabId, context, queryFilter);
     String sort = buildSort(form.response(), sortField, sortOrder);
     PageDTO<Map<String, Object>> result = findPagingRecords(
-      appId, form.response(), normalizedPage, normalizedSize, filter, sort,
-      referenceFields(form.response()));
+      appId, form.response(), normalizedPage, normalizedSize, filter, sort);
     renderReferenceValues(appId, form.response(), result);
     return projectRecords(form.response(), result);
   }
@@ -102,10 +106,9 @@ public class AppRecordService {
     ResolvedForm form = resolveForm(appId, formName);
     RecordContext context = resolveRecordContext(
       appId, form, mainFormName, mainRecordId, referenceField);
-    List<String> expand = referenceFields(form.response());
     Map<String, Object> record = context == null
-      ? requireRecord(appId, form, recordId, expand)
-      : requireSubformRecord(appId, form, recordId, context, expand);
+      ? requireRecord(appId, form, recordId)
+      : requireSubformRecord(appId, form, recordId, context);
     return projectRecord(form.response(), renderReferenceRecord(
       appId, form.response(), record));
   }
@@ -116,6 +119,14 @@ public class AppRecordService {
   public void requireRecordExists(String appId, String formName, String recordId) {
     ResolvedForm form = resolveForm(appId, formName);
     requireRecord(appId, form, recordId);
+  }
+
+  public boolean canReadRecord(String appId, AppFormResponse form, String recordId) {
+    try {
+      return findOneRecord(appId, form, recordId) != null;
+    } catch (ForbiddenException ignored) {
+      return false;
+    }
   }
 
   // ------------------------------------------------------------------ 视图查询
@@ -130,8 +141,7 @@ public class AppRecordService {
     Collection<String> extraFields
   ) {
     PageDTO<Map<String, Object>> result = findPagingRecords(
-      appId, form, Math.max(page, 1), Math.clamp(size, 1, 10000), filter, sort,
-      referenceFields(form));
+      appId, form, Math.max(page, 1), Math.clamp(size, 1, 10000), filter, sort);
     renderReferenceValues(appId, form, result);
     LinkedHashSet<String> exposed = new LinkedHashSet<>(exposedFields(form));
     if (extraFields != null) exposed.addAll(extraFields);
@@ -142,7 +152,7 @@ public class AppRecordService {
     if (form.builtin()) {
       return dataService.countRecords(appId, SYSTEM_SCHEMA, form.name(), filter);
     }
-    return dataService.countRecords(appId, form.name(), filter);
+    return dataService.countRecords(appId, form.name(), visibility.filter(appId, form, filter));
   }
 
   public List<Map<String, Object>> aggregateViewRecords(
@@ -152,12 +162,20 @@ public class AppRecordService {
     String filter,
     int limit
   ) {
-    if (form.builtin()) {
-      return dataService.aggregateRecords(
-        appId, SYSTEM_SCHEMA, form.name(), dimensionField, null, "count", filter, limit);
-    }
+    return aggregateRecords(appId, form, dimensionField, null, "count", filter, limit);
+  }
+
+  public List<Map<String, Object>> aggregateRecords(String appId, AppFormResponse form, String dimensionField,
+                                                    String measureField, String aggregation, String filter, int limit) {
+    String datasource = form.builtin() ? SYSTEM_SCHEMA : projectService.resolveDatabaseName(appId);
     return dataService.aggregateRecords(
-      appId, projectService.resolveDatabaseName(appId), form.name(), dimensionField, null, "count", filter, limit);
+      appId, datasource, form.name(), dimensionField, measureField, aggregation, visibility.filter(appId, form, filter), limit);
+  }
+
+  public List<Map<String, Object>> exportRows(String appId, AppFormResponse form, int page, int size,
+                                              String filter, String sort) {
+    return dataService.findRecords(appId, projectService.resolveDatabaseName(appId), form.name(), page, size,
+      visibility.filter(appId, form, filter), sort, List.of());
   }
 
   public Map<String, String> referenceLabels(
@@ -188,8 +206,7 @@ public class AppRecordService {
     for (int start = 0; start < distinctIds.size(); start += MAX_SIZE) {
       List<String> batch = distinctIds.subList(start, Math.min(start + MAX_SIZE, distinctIds.size()));
       String filter = JsonUtils.toJsonString(Map.of("id", Map.of("_in", batch)));
-      PageDTO<Map<String, Object>> page = findPagingRecords(
-        appId, referenceForm, 1, batch.size(), filter, null, null);
+      PageDTO<Map<String, Object>> page = findReferenceRecords(appId, referenceForm, batch.size(), filter);
       page.list().forEach(record -> {
         Object id = record.get("id");
         if (id != null) {
@@ -221,6 +238,7 @@ public class AppRecordService {
     Map<String, Object> updated = transactions.execute(appId, () -> {
       ProjectUnitOfWork.lock(appId, form.name(), "id", recordId);
       Map<String, Object> before = requireRecord(appId, resolved, recordId);
+      visibility.requireOwner(form, before);
       if (expected != null) {
         expected.forEach((fieldName, expectedValue) -> {
           if (!sameFieldValue(before.get(fieldName), expectedValue)) {
@@ -289,8 +307,9 @@ public class AppRecordService {
     ResolvedForm form = resolveForm(appId, formName);
     RecordContext context = resolveRecordContext(
       appId, form, mainFormName, mainRecordId, referenceField);
+    visibility.restriction(appId, form.response());
     Map<String, Object> values = sanitizeInput(form.response(), input, true, context);
-    assignCreationFields(form.response(), values, currentUserId());
+    assignCreationFields(form.response(), values, form.response().builtin() ? currentUserId() : visibility.requireActor());
     if (form.response().builtin()) createRecord(appId, form.response(), values);
     else transactions.execute(appId, () -> {
       createRecord(appId, form.response(), values);
@@ -301,7 +320,7 @@ public class AppRecordService {
     });
     return projectRecord(form.response(), renderReferenceRecord(
       appId, form.response(), requireRecord(
-        appId, form, String.valueOf(values.get("id")), referenceFields(form.response()))));
+        appId, form, String.valueOf(values.get("id")))));
   }
 
   public Map<String, Object> updateRecord(
@@ -316,11 +335,8 @@ public class AppRecordService {
     ResolvedForm form = resolveForm(appId, formName);
     RecordContext context = resolveRecordContext(
       appId, form, mainFormName, mainRecordId, referenceField);
-    if (context == null) {
-      requireRecord(appId, form, recordId);
-    } else {
-      requireSubformRecord(appId, form, recordId, context, null);
-    }
+    visibility.requireOwner(form.response(), context == null ? requireRecord(appId, form, recordId)
+      : requireSubformRecord(appId, form, recordId, context));
     Map<String, Object> values = sanitizeInput(form.response(), input, false, context);
     values.put("updated_by", currentUserId());
     values.put("updated_at", LocalDateTime.now());
@@ -330,7 +346,8 @@ public class AppRecordService {
         ProjectUnitOfWork.lock(appId, form.entityName(), "id", recordId);
         Map<String, Object> before = context == null
           ? requireRecord(appId, form, recordId)
-          : requireSubformRecord(appId, form, recordId, context, null);
+          : requireSubformRecord(appId, form, recordId, context);
+        visibility.requireOwner(form.response(), before);
         updateRecord(appId, form.response(), recordId, values);
         Map<String, Object> after = requireRecord(appId, form, recordId);
         if (historyCaptureEnabled(appId, form.response()))
@@ -343,7 +360,7 @@ public class AppRecordService {
     }
     return projectRecord(form.response(), renderReferenceRecord(
       appId, form.response(), requireRecord(
-        appId, form, recordId, referenceFields(form.response()))));
+        appId, form, recordId)));
   }
 
   public void deleteRecord(
@@ -357,17 +374,15 @@ public class AppRecordService {
     ResolvedForm form = resolveForm(appId, formName);
     RecordContext context = resolveRecordContext(
       appId, form, mainFormName, mainRecordId, referenceField);
-    if (context == null) {
-      requireRecord(appId, form, recordId);
-    } else {
-      requireSubformRecord(appId, form, recordId, context, null);
-    }
+    visibility.requireOwner(form.response(), context == null ? requireRecord(appId, form, recordId)
+      : requireSubformRecord(appId, form, recordId, context));
     if (!form.response().builtin()) {
       transactions.execute(appId, () -> {
         ProjectUnitOfWork.lock(appId, form.entityName(), "id", recordId);
         Map<String, Object> before = context == null
           ? requireRecord(appId, form, recordId)
-          : requireSubformRecord(appId, form, recordId, context, null);
+          : requireSubformRecord(appId, form, recordId, context);
+        visibility.requireOwner(form.response(), before);
         deleteRecord(appId, form.response(), recordId);
         if (historyCaptureEnabled(appId, form.response()))
           appRecordHistoryRecorder.deleted(appId, form.response(), recordId, before);
@@ -443,13 +458,6 @@ public class AppRecordService {
     throw new ValidationException("子表单存在多个引用字段，请指定referenceField");
   }
 
-  private List<String> referenceFields(AppFormResponse form) {
-    return form.fields().stream()
-      .filter(field -> "REFERENCE".equals(field.type()))
-      .map(AppFormFieldResponse::name)
-      .toList();
-  }
-
   private PageDTO<Map<String, Object>> renderReferenceValues(
     String appId,
     AppFormResponse form,
@@ -480,27 +488,32 @@ public class AppRecordService {
     List<Map<String, Object>> records
   ) {
     ResolvedForm referenceForm = resolveForm(appId, field.referenceForm());
-    Map<Object, Map<String, Object>> referenceRecords = new LinkedHashMap<>();
-    records.forEach(record -> collectExpandedReferenceRecords(
-      record.get(field.name()), referenceRecords));
-
-    LinkedHashSet<Object> missingIds = new LinkedHashSet<>();
-    records.forEach(record -> collectMissingReferenceIds(
-      record.get(field.name()), referenceRecords, missingIds));
-    if (!missingIds.isEmpty()) {
+    Map<String, Map<String, Object>> referenceRecords = new LinkedHashMap<>();
+    LinkedHashSet<String> ids = new LinkedHashSet<>();
+    records.forEach(record -> collectReferenceIds(record.get(field.name()), ids));
+    List<String> distinctIds = List.copyOf(ids);
+    for (int start = 0; start < distinctIds.size(); start += MAX_SIZE) {
+      List<String> batch = distinctIds.subList(start, Math.min(start + MAX_SIZE, distinctIds.size()));
       String filter = JsonUtils.toJsonString(Map.of(
-        "id", Map.of("_in", List.copyOf(missingIds))));
-      PageDTO<Map<String, Object>> referencePage = findPagingRecords(
-        appId, referenceForm.response(), 1, missingIds.size(), filter, null, null);
+        "id", Map.of("_in", batch)));
+      PageDTO<Map<String, Object>> referencePage = findReferenceRecords(appId, referenceForm.response(), batch.size(), filter);
       referencePage.list().forEach(record -> {
         if (record.get("id") != null) {
-          referenceRecords.put(record.get("id"), record);
+          referenceRecords.put(record.get("id").toString(), record);
         }
       });
     }
 
     records.forEach(record -> record.put(
       field.name(), referenceValue(field, referenceForm, record.get(field.name()), referenceRecords)));
+  }
+
+  private PageDTO<Map<String, Object>> findReferenceRecords(String appId, AppFormResponse form, int size, String filter) {
+    try {
+      return findPagingRecords(appId, form, 1, size, filter, null);
+    } catch (ForbiddenException ignored) {
+      return new PageDTO<>(List.of(), 0L);
+    }
   }
 
   private PageDTO<Map<String, Object>> projectRecords(
@@ -571,46 +584,20 @@ public class AppRecordService {
     return Collections.unmodifiableSet(fields);
   }
 
-  private void collectExpandedReferenceRecords(
-    Object value,
-    Map<Object, Map<String, Object>> referenceRecords
-  ) {
-    if (value instanceof Map<?, ?> record) {
-      Object id = record.get("id");
-      if (id != null) {
-        Map<String, Object> typedRecord = new LinkedHashMap<>();
-        record.forEach((key, entryValue) -> typedRecord.put(String.valueOf(key), entryValue));
-        referenceRecords.put(id, typedRecord);
-      }
-      return;
-    }
+  private void collectReferenceIds(Object value, Set<String> ids) {
     if (value instanceof List<?> values) {
-      values.forEach(item -> collectExpandedReferenceRecords(item, referenceRecords));
-    }
-  }
-
-  private void collectMissingReferenceIds(
-    Object value,
-    Map<Object, Map<String, Object>> referenceRecords,
-    LinkedHashSet<Object> missingIds
-  ) {
-    if (value == null || value instanceof Map<?, ?>) {
+      values.forEach(item -> collectReferenceIds(item, ids));
       return;
     }
-    if (value instanceof List<?> values) {
-      values.forEach(item -> collectMissingReferenceIds(item, referenceRecords, missingIds));
-      return;
-    }
-    if (!value.toString().isBlank() && !referenceRecords.containsKey(value)) {
-      missingIds.add(value);
-    }
+    String id = referenceRecordId(value);
+    if (id != null && !id.isBlank()) ids.add(id);
   }
 
   private Object referenceValue(
     AppFormFieldResponse field,
     ResolvedForm referenceForm,
     Object value,
-    Map<Object, Map<String, Object>> referenceRecords
+    Map<String, Map<String, Object>> referenceRecords
   ) {
     if (value == null || value.equals("")) {
       return value;
@@ -618,25 +605,20 @@ public class AppRecordService {
     if (value instanceof List<?> values) {
       return values.stream()
         .map(item -> referenceValue(field, referenceForm, item, referenceRecords))
+        .filter(Objects::nonNull)
         .toList();
     }
 
-    Map<String, Object> targetRecord;
-    Object id;
-    if (value instanceof Map<?, ?> expandedRecord) {
-      targetRecord = new LinkedHashMap<>();
-      expandedRecord.forEach((key, entryValue) -> targetRecord.put(String.valueOf(key), entryValue));
-      id = expandedRecord.get("id");
-    } else {
-      id = value;
-      targetRecord = referenceRecords.get(value);
-    }
+    String id = referenceRecordId(value);
     if (id == null) {
       return null;
     }
+    Map<String, Object> targetRecord = referenceRecords.get(id);
+    String label = targetRecord == null && !referenceForm.response().builtin()
+      ? "不可查看的记录" : displayValue(targetRecord, referenceForm.response(), id);
     return new AppReferenceValueResponse(
-      String.valueOf(id),
-      displayValue(targetRecord, referenceForm.response(), id),
+      id,
+      label,
       field.referenceForm());
   }
 
@@ -856,28 +838,27 @@ public class AppRecordService {
     int page,
     int size,
     String filter,
-    String sort,
-    List<String> expand
+    String sort
   ) {
     if (form.builtin()) {
       return dataService.findPagingRecords(
-        appId, SYSTEM_SCHEMA, form.name(), page, size, filter, sort, expand);
+        appId, SYSTEM_SCHEMA, form.name(), page, size, filter, sort, null);
     }
     return dataService.findPagingRecords(
-      appId, form.name(), page, size, filter, sort, expand);
+      appId, form.name(), page, size, visibility.filter(appId, form, filter), sort, null);
   }
 
   private Map<String, Object> findOneRecord(
     String appId,
     AppFormResponse form,
-    String recordId,
-    List<String> expand
+    String recordId
   ) {
     if (form.builtin()) {
       return dataService.findOneRecord(
-        appId, SYSTEM_SCHEMA, form.name(), recordId, expand);
+        appId, SYSTEM_SCHEMA, form.name(), recordId, null);
     }
-    return dataService.findOneRecord(appId, form.name(), recordId, expand);
+    String filter = JsonUtils.toJsonString(Map.of("id", Map.of("_eq", recordId)));
+    return findPagingRecords(appId, form, 1, 1, filter, null).list().stream().findFirst().orElse(null);
   }
 
   private Map<String, Object> createRecord(
@@ -919,28 +900,22 @@ public class AppRecordService {
   private Map<String, Object> requireRecord(
     String appId,
     ResolvedForm form,
-    String recordId,
-    List<String> expand
+    String recordId
   ) {
-    Map<String, Object> record = findOneRecord(appId, form.response(), recordId, expand);
+    Map<String, Object> record = findOneRecord(appId, form.response(), recordId);
     if (record == null) {
       throw new NotFoundException("记录不存在: " + recordId);
     }
     return record;
   }
 
-  private Map<String, Object> requireRecord(String appId, ResolvedForm form, String recordId) {
-    return requireRecord(appId, form, recordId, null);
-  }
-
   private Map<String, Object> requireSubformRecord(
     String appId,
     ResolvedForm form,
     String recordId,
-    RecordContext context,
-    List<String> expand
+    RecordContext context
   ) {
-    Map<String, Object> record = requireRecord(appId, form, recordId, expand);
+    Map<String, Object> record = requireRecord(appId, form, recordId);
     Object value = record.get(context.referenceField());
     if (!context.mainRecordId().equals(referenceRecordId(value))) {
       throw new NotFoundException("记录不存在: " + recordId);

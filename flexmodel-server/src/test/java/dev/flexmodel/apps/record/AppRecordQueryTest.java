@@ -24,7 +24,7 @@ class AppRecordQueryTest {
       new AppFormFieldResponse("amount", "金额", "DECIMAL", false, false, null, null),
       new AppFormFieldResponse("approved", "已确认", "BOOL", false, false, null, null),
       new AppFormFieldResponse("created_by", "创建人", "TEXT", false, true, null, null)), null,
-    List.of(new AppFormViewTabRecord("active", "有效", Map.of("_and", List.of(Map.of("approved", Map.of("_eq", false)))))));
+    List.of(new AppFormViewTabRecord("active", "有效", Map.of("_and", List.of(Map.of("approved", Map.of("_eq", false)))))), null);
 
   @Test
   void combinesAdvancedOrWithTabAndKeywordUsingAnd() {

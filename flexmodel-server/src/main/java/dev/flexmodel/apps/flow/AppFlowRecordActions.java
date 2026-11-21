@@ -1,5 +1,6 @@
 package dev.flexmodel.apps.flow;
 
+import dev.flexmodel.apps.dataauthorization.AppRecordVisibility;
 import dev.flexmodel.apps.form.AppFormService;
 import dev.flexmodel.apps.record.AppRecordService;
 import dev.flexmodel.common.ProjectUnitOfWork;
@@ -31,6 +32,8 @@ public class AppFlowRecordActions {
   @Inject
   AppRecordService appRecordService;
   @Inject
+  AppRecordVisibility visibility;
+  @Inject
   ProjectService projectService;
   @Inject
   dev.flexmodel.common.persistence.ServerSessions sessions;
@@ -44,9 +47,7 @@ public class AppFlowRecordActions {
   }
 
   public Map<String, Object> snapshot(String appId, String form, String id) {
-    try (Session session = sessions.open(schema(appId, form))) {
-      return session.data().findById(form, id).orElseThrow(() -> new ValidationException("提交记录不存在"));
-    }
+    return appRecordService.requireRecordForView(appId, appFormService.findForm(appId, form), id);
   }
 
   public Object execute(String appId, Map<String, Object> cfg, Map<String, Object> variables) {
@@ -59,7 +60,12 @@ public class AppFlowRecordActions {
       var created = appRecordService.createRecord(appId, form, assignments, null, null, null);
       return snapshot(appId, form, text(created, "id"));
     });
-    Predicate filter = predicate(objects(cfg.get("conditions")), text(cfg, "match"), variables);
+    Predicate match = predicate(objects(cfg.get("conditions")), text(cfg, "match"), variables);
+    Predicate restriction = visibility.restriction(appId, appFormService.findForm(appId, form));
+    if (!kind.equals("query")) {
+      restriction = field("owner_id").eq(visibility.requireActor());
+    }
+    Predicate filter = restriction == null ? match : match.and(restriction);
     if (kind.equals("query")) {
       try (Session session = sessions.open(schema)) {
         List<Map<String, Object>> selected = session.dsl().selectFrom(form).where(filter)

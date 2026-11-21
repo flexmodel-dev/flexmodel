@@ -31,7 +31,7 @@ class AppDataAuthorizationResourceTest {
     }
 
     String rules() {
-      return forms() + "/orders/authorizations";
+      return forms() + "/orders/data-authorizations";
     }
 
     String records() {
@@ -70,6 +70,59 @@ class AppDataAuthorizationResourceTest {
     return new LinkedHashMap<>(Map.of("name", "本人只读配置", "enabled", true,
       "subjects", List.of(Map.of("type", "USER", "ids", List.of(fixture.user()))),
       "dataScope", List.of(Map.of("type", "SELF")), "controls", controls));
+  }
+
+  @Test
+  void featurePermissionsEmbeddedInFormDetail() {
+    var f = fixture();
+    String form = f.forms() + "/orders";
+    try {
+      var members = List.of(Map.of("type", "USER", "id", f.user()));
+      call(f.user(), Method.GET, form, null, 200).then().body("featurePermissions", nullValue());
+      call(f.user(), Method.PATCH, form, Map.of("featurePermissions", List.of(Map.of("id", "export", "members", members))), 403);
+      call(f.user(), Method.PATCH, form, Map.of("featurePermissions", List.of(Map.of("id", "export", "enabled", false))), 403);
+      var featureIds = List.of("create", "update", "delete", "import", "export", "start-flow");
+      call("admin", Method.GET, form, null, 200).then()
+        .body("name", equalTo("orders"))
+        .body("featurePermissions.collect { it.id }", equalTo(featureIds))
+        .body("featurePermissions.size()", equalTo(6))
+        .body("featurePermissions.find { it.id == 'export' }.enabled", equalTo(true))
+        .body("featurePermissions.find { it.id == 'export' }.members.size()", equalTo(0))
+        .body("featurePermissions.find { it.id == 'export' }.type", equalTo("BUTTON"))
+        .body("featurePermissions.find { it.id == 'export' }.group", equalTo("数据流转"));
+      call("admin", Method.PATCH, form, Map.of("featurePermissions", List.of(Map.of("id", "detail", "members", members))), 400);
+      call("admin", Method.PATCH, form, Map.of("featurePermissions", List.of(Map.of("id", "unknown", "enabled", false))), 400);
+      call("admin", Method.PATCH, form, Map.of("featurePermissions", List.of(Map.of("id", "export"))), 400);
+      call("admin", Method.PATCH, form, Map.of("featurePermissions", List.of(Map.of("id", "export", "members",
+        List.of(Map.of("type", "unknown", "id", f.user()))))), 400);
+      for (String feature : featureIds) {
+        call("admin", Method.PATCH, form, Map.of("featurePermissions", List.of(Map.of("id", feature, "members", members))), 200);
+      }
+      call("admin", Method.PATCH, form, Map.of("featurePermissions", List.of(Map.of("id", "export", "enabled", false))), 200);
+      call("admin", Method.GET, form, null, 200).then()
+        .body("featurePermissions.find { it.id == 'export' }.enabled", equalTo(false))
+        .body("featurePermissions.find { it.id == 'create' }.enabled", equalTo(true));
+
+      var section = Map.<String, Object>of("type", "SECTION", "label", "订单资料");
+      call("admin", Method.PUT, form + "/layout", Map.of("items", List.of(section, item("name"))), 200);
+      call("admin", Method.PATCH, form, Map.of("readScope", "DEPARTMENT"), 200);
+      var saved = call("admin", Method.GET, form, null, 200).jsonPath().getList("featurePermissions.id");
+      org.junit.jupiter.api.Assertions.assertEquals(featureIds, saved);
+      call("admin", Method.GET, form, null, 200).then().body("layout", not(hasKey("featurePermissions")));
+      call("admin", Method.GET, form, null, 200).then()
+        .body("featurePermissions.find { it.id == 'export' }.enabled", equalTo(false));
+      call("admin", Method.PATCH, form, Map.of("featurePermissions", List.of(Map.of("id", "export", "members", List.of()))), 200);
+      call("admin", Method.GET, form, null, 200).then()
+        .body("featurePermissions.size()", equalTo(6))
+        .body("featurePermissions.find { it.id == 'export' }.members.size()", equalTo(0))
+        .body("featurePermissions.find { it.id == 'create' }.members.size()", equalTo(1));
+      call("admin", Method.PATCH, form, Map.of("featurePermissions", List.of(Map.of("id", "export", "enabled", true))), 200);
+      call("admin", Method.GET, form, null, 200).then()
+        .body("featurePermissions.size()", equalTo(6))
+        .body("featurePermissions.find { it.id == 'export' }.enabled", equalTo(true));
+    } finally {
+      call("admin", Method.DELETE, "/apps/" + f.app(), null, 204);
+    }
   }
 
   @Test

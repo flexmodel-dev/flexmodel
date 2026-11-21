@@ -10,10 +10,12 @@ import dev.flexmodel.apps.form.dto.AppFormResponse;
 import dev.flexmodel.apps.record.AppRecordService;
 import dev.flexmodel.apps.workbench.dto.*;
 import dev.flexmodel.common.NotFoundException;
+import dev.flexmodel.common.SessionContext;
 import dev.flexmodel.common.ValidationException;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -43,6 +45,15 @@ class AppWorkbenchDataServiceTest {
 
   @Inject
   AppWorkbenchDataService appWorkbenchDataService;
+
+  @Inject
+  SessionContext current;
+
+  @BeforeEach
+  void signIn() {
+    current.setUserId("admin");
+    current.setAuthenticatedUser(true);
+  }
 
   @Test
   void metricCountSumAndAverageUseFormRecords() {

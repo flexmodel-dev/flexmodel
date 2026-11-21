@@ -1,5 +1,6 @@
 package dev.flexmodel.modeling;
 
+import dev.flexmodel.apps.dataauthorization.AppRawDataAccess;
 import dev.flexmodel.graphql.dto.GraphQLRefreshEvent;
 import dev.flexmodel.common.NotFoundException;
 import dev.flexmodel.common.SessionContext;
@@ -34,6 +35,9 @@ public class ModelingService {
 
   @Inject
   EventBus eventBus;
+
+  @Inject
+  AppRawDataAccess appRawDataAccess;
 
   private String resolveDatabaseName(String projectId) {
     if (projectId != null && projectId.equals(sessionContext.getProjectId())) {
@@ -156,6 +160,7 @@ public class ModelingService {
   }
 
   public Boolean executeFml(String projectId, String fml) throws ParseException {
+    appRawDataAccess.requireNonAppProject(projectId);
     Boolean result = modelService.executeFml(projectId, resolveDatabaseName(projectId), fml);
     eventBus.publish("graphql.refresh", new GraphQLRefreshEvent());
     return result;

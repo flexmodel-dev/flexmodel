@@ -1,6 +1,36 @@
 {
   "features": [
     {
+      "id": "feat-203",
+      "name": "Engine - 实体类更新区分全字段与忽略 null",
+      "description": "typed DSL 更新/合并链路增加 ignoreNull()：session.dsl().update(Entity.class).values(e).ignoreNull() 忽略实体中 null 字段（保持数据库旧值），不调用时维持全字段覆盖（null 写入 SQL NULL）。TypedDSLMergeBuilder 同步支持。顺手修复 MCP update_record 文档声称部分更新但实际全量覆盖清空未传字段的问题，改调 updateRecordIgnoreNull。",
+      "dependencies": [
+        "feat-178"
+      ],
+      "status": "done",
+      "evidence": "2026-11-21 完成，未提交。改动 4 文件：TypedDSLUpdateBuilder/TypedDSLMergeBuilder 加 ignoreNull()（values 前后均可调用，update 路径经 DSLUpdateBuilder.removeNullValues() 包级方法同步清理已拷贝的 null 值；merge 路径 delegate 持同引用直接生效）；mcp/DataTools update_record 改调 updateRecordIgnoreNull 与文档 partial update 语义一致。新增 common-it ArticleEntity 与 SQLiteIntegrationTests.testTypedUpdateIgnoreNull（update 忽略 null 保持旧值、默认覆盖写 NULL、merge ignoreNull 同理，日志确认 SET 仅含非 null 列）。验证：flexmodel-core 测试 99/99、SQLite 集成 35/35（含新用例）、全模块 mvn compile（排除 maven-plugin）通过。已知限制：ignoreNull() 会连带过滤 set(field, null) 的显式置空，javadoc 已注明。"
+    },
+    {
+      "id": "feat-202",
+      "name": "Apps - 表单权限管理设置",
+      "description": "把单张业务表单的权限入口改为权限管理，提供功能权限和数据权限页签。功能权限按服务端功能清单分组显示为纵向列表，应用所有者可以分别为新增、编辑、删除、导入、导出和发起流程配置成员。当前仅保存配置。",
+      "dependencies": [
+        "feat-201"
+      ],
+      "status": "done",
+      "evidence": "2026-11-20：权限页 Playwright 5/5，覆盖导航、保存、刷新回显、恢复默认、权限错误和现有数据权限操作；SQLite 定向接口 1/1，覆盖应用所有者校验、区块改名与重排、清理及查看范围互不覆盖。功能权限分组标题移到卡片外并加粗，每组卡片内每行增加开关、授权范围文字与右箭头，开关关闭时停用配置入口；开关状态仅前端展示，不持久化。数据权限页同步改为「标题在卡片外 + 分隔线卡片 + 当前查看范围高亮 + 规则行列表」的布局，主页签改为下划线样式。AI 友好重构：删除三字段包装类与两张平行 Map，统一为 AppFormFeaturePermission(id,label,group,type,enabled,members) 数组，存储/PATCH 入参/表单详情响应三处同构；详情返回全量 6 项含目录元信息与显式值，存储仍稀疏只存偏离默认项。所有写操作走 PATCH /apps/{appId}/forms/{formName}：permissions:[{id,enabled,members}]，enabled 与 members 可单独提交、未提交保持原状，members 空数组清除授权；移除独立 PUT feature-permissions/enabled 和 PUT feature-permissions/{target}，去掉保存按钮，开关与成员配置均自动保存、失败回滚；前端按 group 分组，type=BUTTON 显示「按钮」标签。权限页 Playwright 6/6、后端功能权限接口测试 1/1、前端生产构建通过。前端生产构建、Vitest 66/66、全模块编译和引擎测试 111/111 通过。WSL 无法执行 init.sh，使用 Windows Maven 命令验证。扩展表单设置测试的相同 6 项失败已在前端 HEAD 基线复现。"
+    },
+    {
+      "id": "feat-201",
+      "name": "Apps - 表单默认查看范围",
+      "description": "应用所有者在每张业务表单的数据权限页设置仅本人、本部门或应用内可见；后端按 owner_id 在查询前约束所有 Apps 表单记录入口，查看范围不扩大写权限，额外授权仍仅配置。",
+      "dependencies": [
+        "feat-124"
+      ],
+      "status": "done",
+      "evidence": "2026-11-20：bash ./init.sh 的全模块编译和引擎测试通过；SQLite 定向服务端 37/37、权限页 Playwright 4/4、Vitest 66/66、前端非压缩构建通过。覆盖范围保存、默认隔离、部门调动、详情与引用、统计与导出、查看不授予写权限、非登录身份及通用 REST 拒绝。附件、流程参与者快照和管理整包备份保留独立权限；额外规则未生效。"
+    },
+    {
       "id": "feat-200",
       "name": "Apps - 记录弹层展示方式切换",
       "description": "记录新建、编辑和详情共用弹层。展示偏好保存在浏览器，同源应用与标签页共享，首次打开默认居中对话框。右上角更多菜单横向排列对话框、全屏、抽屉三个小图标，高亮当前模式。切换保留草稿与记录动态，抽屉从右侧滑入。",

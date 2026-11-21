@@ -18,6 +18,8 @@ import java.util.List;
  * @param fields       字段列表
  * @param layout       表单布局
  * @param viewTabs     视图配置
+ * @param readScope    默认查看范围
+ * @param featurePermissions 功能权限配置（全量目录 + 当前值），仅应用所有者可见，其他用户为 null
  */
 public record AppFormResponse(
   String name,
@@ -31,6 +33,25 @@ public record AppFormResponse(
   LocalDateTime updatedAt,
   List<AppFormFieldResponse> fields,
   AppFormLayoutRecord layout,
-  List<AppFormViewTabRecord> viewTabs
+  List<AppFormViewTabRecord> viewTabs,
+  AppFormReadScope readScope,
+  List<AppFormFeaturePermission> featurePermissions
 ) {
+  /**
+   * 兼容不需要功能权限配置的调用方（列表、整包传输、测试）。
+   */
+  public AppFormResponse(
+    String name, String label, String description, String displayField, String searchField,
+    boolean managed, boolean builtin, LocalDateTime createdAt, LocalDateTime updatedAt,
+    List<AppFormFieldResponse> fields, AppFormLayoutRecord layout,
+    List<AppFormViewTabRecord> viewTabs, AppFormReadScope readScope
+  ) {
+    this(name, label, description, displayField, searchField, managed, builtin, createdAt, updatedAt,
+      fields, layout, viewTabs, readScope, null);
+  }
+
+  public AppFormResponse withFeaturePermissions(List<AppFormFeaturePermission> value) {
+    return new AppFormResponse(name, label, description, displayField, searchField, managed, builtin,
+      createdAt, updatedAt, fields, layout, viewTabs, readScope, value);
+  }
 }

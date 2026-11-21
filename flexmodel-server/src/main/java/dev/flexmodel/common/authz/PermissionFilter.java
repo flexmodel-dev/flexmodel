@@ -1,6 +1,11 @@
 package dev.flexmodel.common.authz;
 
+import dev.flexmodel.apps.dataauthorization.AppRawDataAccess;
 import dev.flexmodel.common.SessionContext;
+import dev.flexmodel.data.RecordResource;
+import dev.flexmodel.graphql.GraphQLResource;
+import dev.flexmodel.open.OpenDataResource;
+import dev.flexmodel.open.OpenGraphQLResource;
 import jakarta.annotation.Priority;
 import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
@@ -39,8 +44,16 @@ public class PermissionFilter implements ContainerRequestFilter {
   @Inject
   SessionContext sessionContext;
 
+  @Inject
+  AppRawDataAccess appRawDataAccess;
+
   @Override
   public void filter(ContainerRequestContext requestContext) throws IOException {
+    Class<?> resource = resourceInfo.getResourceClass();
+    if (resource == RecordResource.class || resource == GraphQLResource.class
+      || resource == OpenDataResource.class || resource == OpenGraphQLResource.class) {
+      appRawDataAccess.requireNonAppProject(requestContext.getUriInfo().getPathParameters().getFirst("projectId"));
+    }
     // @PermitAll → 放行
     if (resourceInfo.getResourceMethod().getAnnotation(PermitAll.class) != null) {
       return;

@@ -26,7 +26,7 @@ class AppRecordHistoryRecorderTest {
     return new AppFormResponse("orders", "订单", "", "name", "name", true, false,
       LocalDateTime.now(), LocalDateTime.now(),
       List.of(field("name", "名称", "TEXT", null), field("customer_id", "客户", "REFERENCE", "customer")),
-      null, List.of());
+      null, List.of(), null);
   }
 
   private static AppFormResponse parentForm() {
@@ -35,7 +35,7 @@ class AppRecordHistoryRecorderTest {
       List.of(field("name", "名称", "TEXT", null)),
       new AppFormLayoutRecord(List.of(new AppFormItemRecord(
         "SUBFORM", null, "订单", null, null, null, null, "orders", "customer_id"))),
-      List.of());
+      List.of(), null);
   }
 
   private static Map<String, Object> record(Object... pairs) {

@@ -84,8 +84,7 @@ public class AppRecordHistoryService {
     if (event == null) throw new NotFoundException("历史不存在");
     String targetType = String.valueOf(target.get("target_type"));
     AppFormResponse eventForm = resolveEventForm(appId, form, event);
-    boolean allowed = eventForm == null || eventForm.name().equals(form.name())
-      || appNavigationService.canAccessForm(appId, eventForm.name());
+    boolean allowed = canReadEvent(appId, form, recordId, eventForm, event);
     List<AppRecordHistoryChange> changes = allowed
       ? visibleChanges(eventForm, changesOf(event), Integer.MAX_VALUE).changes()
       : List.of();
@@ -123,8 +122,7 @@ public class AppRecordHistoryService {
   ) {
     String targetType = String.valueOf(target.get("target_type"));
     AppFormResponse eventForm = resolveEventForm(appId, timelineForm, event);
-    boolean allowed = eventForm != null && (eventForm.name().equals(timelineForm.name())
-      || appNavigationService.canAccessForm(appId, eventForm.name()));
+    boolean allowed = canReadEvent(appId, timelineForm, text(target, "record_id"), eventForm, event);
     Projection projection = visibleChanges(eventForm, changesOf(event), PREVIEW_LIMIT);
     List<AppRecordHistoryChange> visible = allowed ? projection.changes() : List.of();
     String recordLabel = allowed ? text(event, "record_label") : null;
@@ -144,6 +142,13 @@ public class AppRecordHistoryService {
       changeCount,
       visible,
       allowed && projection.totalVisible() > visible.size());
+  }
+
+  private boolean canReadEvent(String appId, AppFormResponse timelineForm, String timelineRecordId,
+                               AppFormResponse eventForm, Map<String, Object> event) {
+    String eventRecordId = text(event, "record_id");
+    return eventForm != null && ((eventForm.name().equals(timelineForm.name()) && eventRecordId.equals(timelineRecordId))
+      || appRecordService.canReadRecord(appId, eventForm, eventRecordId));
   }
 
   private String summary(

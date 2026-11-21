@@ -18,6 +18,7 @@ import java.util.List;
  * @param fields        字段配置
  * @param layout        表单布局
  * @param viewTabs      视图配置
+ * @param readScope     默认查看范围`
  */
 public record AppFormRecord(
   String name,
@@ -29,6 +30,10 @@ public record AppFormRecord(
   LocalDateTime updatedAt,
   List<AppFormFieldRecord> fields,
   AppFormLayoutRecord layout,
-  List<AppFormViewTabRecord> viewTabs
+  List<AppFormViewTabRecord> viewTabs,
+  AppFormReadScope readScope
 ) {
+  public AppFormRecord {
+    if (readScope == null) readScope = AppFormReadScope.SELF;
+  }
 }

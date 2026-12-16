@@ -149,7 +149,7 @@ class AppFormImportBatchTest {
   private static AppFormRecord record(String name, String label, List<AppFormFieldRecord> fields,
                                       AppFormLayoutRecord layout, List<AppFormViewTabRecord> viewTabs) {
     return new AppFormRecord(name, label, "", "name", "name",
-      LocalDateTime.now(), LocalDateTime.now(), fields, layout, viewTabs, null);
+      LocalDateTime.now(), LocalDateTime.now(), fields, layout, viewTabs, null, null);
   }
 
   private static AppFormRecord orderForm() {

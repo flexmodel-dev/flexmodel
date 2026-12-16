@@ -19,6 +19,7 @@ import java.util.List;
  * @param layout        表单布局
  * @param viewTabs      视图配置
  * @param readScope     默认查看范围`
+ * @param featurePermissions 功能权限；仅保存偏离默认（启用 + 所有成员）的项，为 null 表示全部使用默认
  */
 public record AppFormRecord(
   String name,
@@ -31,7 +32,8 @@ public record AppFormRecord(
   List<AppFormFieldRecord> fields,
   AppFormLayoutRecord layout,
   List<AppFormViewTabRecord> viewTabs,
-  AppFormReadScope readScope
+  AppFormReadScope readScope,
+  List<AppFormFeaturePermission> featurePermissions
 ) {
   public AppFormRecord {
     if (readScope == null) readScope = AppFormReadScope.SELF;

@@ -62,7 +62,7 @@ class AppPackageValidatorTest {
       .toList();
     return new AppFormRecord(name, name, "", "name", "name",
       LocalDateTime.of(2026, 1, 1, 0, 0), LocalDateTime.of(2026, 1, 1, 0, 0),
-      fields, new AppFormLayoutRecord(items), List.of(), null);
+      fields, new AppFormLayoutRecord(items), List.of(), null, null);
   }
 
   AppFormRecord orderForm() {
@@ -167,12 +167,12 @@ class AppPackageValidatorTest {
     var record = new AppFormRecord("f_order", "订单", "", "name", "amount",
       LocalDateTime.of(2026, 1, 1, 0, 0), LocalDateTime.of(2026, 1, 1, 0, 0),
       List.of(required("name", "TEXT"), field("amount", "NUMBER")),
-      new AppFormLayoutRecord(List.of()), List.of(), null);
+      new AppFormLayoutRecord(List.of()), List.of(), null, null);
     var result = validate(content(List.of(record), Map.of()));
     assertTrue(codes(result).contains("SEARCH_FIELD_INVARIANT"));
     var missing = new AppFormRecord("f_order", "订单", "", "ghost", "ghost",
       LocalDateTime.of(2026, 1, 1, 0, 0), LocalDateTime.of(2026, 1, 1, 0, 0),
-      List.of(required("name", "TEXT")), new AppFormLayoutRecord(List.of()), List.of(), null);
+      List.of(required("name", "TEXT")), new AppFormLayoutRecord(List.of()), List.of(), null, null);
     assertTrue(codes(validate(content(List.of(missing), Map.of()))).contains("FORM_INVALID"));
   }
 
@@ -373,7 +373,7 @@ class AppPackageValidatorTest {
       new AppFormLayoutRecord(List.of(
         new AppFormItemRecord("FIELD", "name", "名称", null, "FULL", null, null, null, null),
         new AppFormItemRecord("FIELD", "amount", "金额", null, "FULL", null, null, null, null))),
-      List.of(), null);
+      List.of(), null, null);
     assertTrue(validate(content(List.of(record), Map.of())).valid());
   }
 
@@ -429,6 +429,6 @@ class AppPackageValidatorTest {
       .toList();
     return new AppFormRecord("f_order", "订单", "", "name", "name",
       LocalDateTime.of(2026, 1, 1, 0, 0), LocalDateTime.of(2026, 1, 1, 0, 0),
-      fields, new AppFormLayoutRecord(items), views, null);
+      fields, new AppFormLayoutRecord(items), views, null, null);
   }
 }

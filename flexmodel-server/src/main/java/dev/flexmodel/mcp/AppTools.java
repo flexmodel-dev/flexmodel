@@ -128,7 +128,9 @@ public class AppTools {
   @Tool(name = "get_app_form", value = """
     Get one form of a Flexmodel App by formName. The response contains \
     generated field names, the current flat layout.items, layout.controls \
-    when field controls are configured, and the current viewTabs.\
+    when field controls are configured, the current viewTabs, and the \
+    current featurePermissions (id, enabled, members per feature) when the \
+    caller manages the app.\
     """)
   public String get_app_form(
     @P("The app ID") String appId,
@@ -372,6 +374,42 @@ public class AppTools {
 
   static List<AppFormViewTabRecord> parseViews(String viewsJson) {
     return List.of(JsonUtils.parseToObject(viewsJson, AppFormViewTabRecord[].class));
+  }
+
+  @Tool(name = "save_app_form_feature_permissions", value = """
+    Configure the feature permissions of one form. Feature permissions are a \
+    sparse change list: each item locates the feature by id and only the \
+    provided fields are updated; unmentioned features stay unchanged. \
+    id allows create, update, delete, import, export, or start-flow. \
+    enabled is true or false; members is an array of {type,id,includeChildren} \
+    where type allows USER, ROLE, or ORGANIZATION and id is the directory \
+    entry ID; includeChildren is only valid for ORGANIZATION. An empty \
+    members array means everyone who can access the form. Each item needs \
+    id plus at least one of enabled or members. enabled=true with an empty \
+    members array resets the feature to the default (everyone). Example \
+    permissionsJson: [{"id":"export","enabled":false}] or \
+    [{"id":"delete","members":[{"type":"ROLE","id":"r_manager"}]}]. \
+    Use get_app_form to read the current featurePermissions first.\
+    """)
+  public String save_app_form_feature_permissions(
+    @P("The app ID") String appId,
+    @P("The form name returned by create_app_form or list_app_forms") String formName,
+    @P("""
+      JSON array string of sparse feature permission changes, for example: \
+      [{"id":"export","enabled":false},{"id":"delete","members":[{"type":"ROLE","id":"r_manager"}]}].\
+      """) String permissionsJson
+  ) {
+    log.info("save_app_form_feature_permissions called, appId={}, formName={}", appId, formName);
+    try {
+      access.requireApp(appId, true);
+      List<AppFormFeaturePermission> permissions = List.of(
+        JsonUtils.parseToObject(permissionsJson, AppFormFeaturePermission[].class));
+      return JsonUtils.toJsonString(appFormService.patchForm(
+        appId, formName, new AppFormPatchRequest(null, null, permissions)));
+    } catch (Exception exception) {
+      log.error("save_app_form_feature_permissions failed, appId={}, formName={}", appId, formName, exception);
+      return "Error: save_app_form_feature_permissions failed - " + exception.getMessage();
+    }
   }
 
   @Tool(name = "list_app_workbenches", value = """

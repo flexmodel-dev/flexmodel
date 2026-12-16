@@ -28,6 +28,7 @@ public class FlowDefinitionFmRepository extends AbstractRepository implements Fl
       return session.dsl()
         .update(FlowDefinition.class)
         .values(record)
+        .ignoreNull()
         .where(flowDefinition.projectId.eq(projectId).and(flowDefinition.flowModuleId.eq(record.getFlowModuleId())))
         .execute();
     }

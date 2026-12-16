@@ -1,3 +1,20 @@
+## Apps - 功能权限结构重构与 MCP 支持（feat-202 后续，2026-11-21）
+
+- 结构优化：`featurePermissions` 从 `AppFormLayoutRecord` 移到 `AppFormRecord` 顶层（与 `readScope` 同级），
+  布局保存/删字段不再手工搬运权限配置，`AppFormLayoutRecord` 回归纯 items+controls；`label/group/type`
+  不再由后台建模，`AppFormFeaturePermission` 精简为 `(id, enabled, members)`，功能目录只剩 id 清单
+  （`AppFormService.FORM_FEATURE_IDS`），展示名称/分组/形态由前端 `FormFeaturePermissions.tsx` 的
+  FEATURE_CATALOG 维护；整包导出经 rawFormRecords 自然携带权限，导入 `prepareImportForm` 保留。
+- MCP：`AppTools` 新增 `save_app_form_feature_permissions`（稀疏变更列表，id 定位，文档内说明成员结构与
+  默认语义），`get_app_form` 描述同步提及 featurePermissions。
+- 验证：全模块 `mvn clean compile`（排除 maven-plugin）通过；引擎 core+graphql 测试通过；server 定向
+  48/48（ImportBatch 5、Validator 22、Zip 10、TransferPlanner 11）；apps-ui `tsc -b`、非压缩构建、
+  Vitest 66/66、权限页 Playwright 6/6 通过。`AppDataAuthorizationResourceTest` 全类 5 项因本机 MySQL
+  `Access denied` 环境问题失败（夹具创建即 500，与改动无关）；默认压缩构建仍遇既有 esbuild 临时文件
+  Access is denied。
+- 已知限制：存量数据中嵌在 layout JSON 里的 featurePermissions 不做迁移读取（项目规则不考虑历史兼容），
+  已配置过功能权限的表单会回到默认；运行时仍未按权限拦截实际操作（纯配置）。未执行 git commit/push。
+
 ## Engine - 实体类更新区分全字段与忽略 null（feat-203，2026-11-21）
 
 - 背景：`TypedDSLUpdateBuilder.values(T)` 经 Jackson 把实体转 Map，null 字段变成显式 `key→null`，底层

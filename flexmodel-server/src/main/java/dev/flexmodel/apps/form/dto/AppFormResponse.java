@@ -19,7 +19,7 @@ import java.util.List;
  * @param layout       表单布局
  * @param viewTabs     视图配置
  * @param readScope    默认查看范围
- * @param featurePermissions 功能权限配置（全量目录 + 当前值），仅应用所有者可见，其他用户为 null
+ * @param featurePermissions 功能权限配置（全量功能 + 当前值，仅 id/enabled/members；展示名称与分组由前端目录维护），仅应用管理者可见，其他用户为 null
  */
 public record AppFormResponse(
   String name,

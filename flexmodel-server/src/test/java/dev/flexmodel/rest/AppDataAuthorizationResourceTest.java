@@ -87,9 +87,7 @@ class AppDataAuthorizationResourceTest {
         .body("featurePermissions.collect { it.id }", equalTo(featureIds))
         .body("featurePermissions.size()", equalTo(6))
         .body("featurePermissions.find { it.id == 'export' }.enabled", equalTo(true))
-        .body("featurePermissions.find { it.id == 'export' }.members.size()", equalTo(0))
-        .body("featurePermissions.find { it.id == 'export' }.type", equalTo("BUTTON"))
-        .body("featurePermissions.find { it.id == 'export' }.group", equalTo("数据流转"));
+        .body("featurePermissions.find { it.id == 'export' }.members.size()", equalTo(0));
       call("admin", Method.PATCH, form, Map.of("featurePermissions", List.of(Map.of("id", "detail", "members", members))), 400);
       call("admin", Method.PATCH, form, Map.of("featurePermissions", List.of(Map.of("id", "unknown", "enabled", false))), 400);
       call("admin", Method.PATCH, form, Map.of("featurePermissions", List.of(Map.of("id", "export"))), 400);

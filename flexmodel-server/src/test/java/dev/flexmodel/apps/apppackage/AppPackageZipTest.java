@@ -52,7 +52,7 @@ class AppPackageZipTest {
           new AppFormFieldControlRecord(List.of("CREATE", "UPDATE"), Map.of("amount", Map.of("_gt", 0))),
           null,
           new AppFormFieldControlRecord(List.of("UPDATE"), null)))),
-      List.of(), null);
+      List.of(), null, null);
     return new Content(manifest, app, List.of(form), List.of(), List.of(), List.of(), List.of(), Map.of(), Map.of());
   }
 

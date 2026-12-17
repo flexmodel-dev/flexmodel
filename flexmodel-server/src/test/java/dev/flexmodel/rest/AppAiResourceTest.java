@@ -30,8 +30,7 @@ class AppAiResourceTest {
   public static class NoModelProfile implements QuarkusTestProfile {
     @Override
     public Map<String, String> getConfigOverrides() {
-      // api-key 不能覆盖为空字符串（扩展侧校验拒绝），用哨兵值 "dummy" 表示未配置。
-      return Map.of("quarkus.langchain4j.openai.api-key", "dummy");
+      return Map.of("flexmodel.ai.api-key", "");
     }
   }
 

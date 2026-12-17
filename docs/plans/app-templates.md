@@ -14,7 +14,6 @@
 - 服务端暂存模板包并返回现有 `PreviewResponse`，后续预览/commit/补偿/恢复完全复用
 - 前端「新建应用」弹窗（名称 + 空白/模板二选一），复用导入预览弹窗
 - 模板规范（身份无关）与内置模板全量校验测试
-- Native Image 资源声明
 
 不包含：
 
@@ -68,7 +67,7 @@ flexmodel-server/src/main/resources/app-templates/
 ```
 
 包文件名直接由 `templateId` 派生：`app-templates/<templateId>.flexmodel.zip`，索引中不记录包路径。`index.json`（显式索引，不扫描
-classpath 目录，JAR 与 native image 均不可靠列目录）：
+classpath 目录，资源打包进 JAR 后无法像普通目录一样枚举）：
 
 ```json
 {
@@ -106,11 +105,6 @@ classpath 目录，JAR 与 native image 均不可靠列目录）：
 - 资源读取必须使用 `ClassLoader.getResourceAsStream`，禁止 `Files`/`Path` 直接读：开发模式资源来自 `src/main/resources`/
   `target/classes` 目录，打包后来自 `quarkus-app/app/*.jar` 内的 ZIP 条目，两者只有 classpath 读取方式同时成立。该路径已在开发模式与
   `quarkus-run.jar` 两种形态下实测。
-
-Native Image：
-
-- `application.properties` 增加 `quarkus.native.resources.includes=app-templates/**`。
-- 新增 DTO 放在 `dev.flexmodel.apps.dto`，已有 `FlexmodelNativeProcessor` 的 `dev.flexmodel.apps.dto.**` 反射注册自动覆盖。
 
 ## 四、接口契约
 
@@ -293,7 +287,6 @@ instantiateAppTemplate(templateId: string): Promise<AppPackagePreview>  // 复�
 | 模板身份引用（导航授权、审批执行人） | 其他实例导入直接 INVALID       | 6.2 规范 + 基线目录测试与启动语义校验强制            |
 | 内置包随制品发布导致体积膨胀         | 构建/分发变重                  | 单包建议 ≤ 2 MiB、目录建议 ≤ 10 个；超限在测试中拒绝 |
 | 坏模板或损坏资源                     | 服务启动失败或入口出现"假模板" | 启动逐个校验并跳过、仅 WARN；测试兜底                |
-| native 未包含 zip 资源               | 运行期读取失败                 | `quarkus.native.resources.includes` + 启动校验日志   |
 | 模板更新与已创建应用脱节             | 用户预期偏差                   | 明确"一次性脚手架"定位；不做模板升级同步             |
 | 暂存文件残留                         | 磁盘占用                       | 复用 30 分钟 TTL 与 5 分钟清理任务，不新增清理逻辑   |
 

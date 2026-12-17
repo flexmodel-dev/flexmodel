@@ -2,6 +2,8 @@ package dev.flexmodel.system.dto;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -23,6 +25,6 @@ public record SystemFormMetadataRecord(
   List<SystemFormColumnRecord> listColumns,
   SystemFormPageRecord page,
   Map<String, SystemComponentRecord> components,
-  boolean designable
+  @JsonSetter(nulls = Nulls.AS_EMPTY) boolean designable
 ) {
 }

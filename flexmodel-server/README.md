@@ -12,7 +12,7 @@
 
 ## 🛠️ 技术栈
 
-- **主框架**: Quarkus 3 (REST, Jackson, Hibernate Validator, Scheduler, Cache)
+- **主框架**: Quarkus 4（REST、Jackson 3、Hibernate Validator、Scheduler、Cache）
 - **AI 能力**: MCP Server（Quarkus MCP 扩展，项目、模型、数据、应用及通用人员目录工具）
 - **API 协议**: REST API, GraphQL, OpenAPI/Swagger UI
 - **持久化**: SQLite (默认演示) / 支持扩展多种关系型与 NoSQL 数据库
@@ -43,10 +43,15 @@
 
 ### 环境要求
 - Java 25+
-- Maven 3.9+
+- Maven 3.9.16+（服务端 Maven Wrapper 使用 3.9.16）
 
 ### 启动项目
+
+首次启动时，在仓库根目录安装引擎及代码生成插件，再进入服务端目录。
+
 ```bash
+./flexmodel-server/mvnw -pl flexmodel-engine/flexmodel-maven-plugin -am install -DskipTests
+cd flexmodel-server
 ./mvnw quarkus:dev
 ```
 项目将在开发模式下启动，支持热加载。
@@ -60,16 +65,21 @@
 
 核心配置位于 `src/main/resources/application.properties`。
 - 数据库配置: 默认使用 SQLite，可根据需要切换。
+- 浏览器跨域连接 `/api/mcp` 时，按部署地址配置 `quarkus.http.cors.enabled` 和 `quarkus.http.cors.origins`，将 MCP
+  客户端和管理界面的受信任来源纳入允许列表。通过 `quarkus.http.cors.exposed-headers` 向跨域客户端暴露
+  `Mcp-Session-Id`。[Quarkus CORS 配置](https://quarkus.io/guides/security-cors/)
 
 ## 📦 构建与部署
 
-```bash
-# 打包项目
-./mvnw clean package
+在仓库根目录打包服务端，再进入模块目录运行 JVM 应用。
 
-# 运行可执行 JAR
-java -jar target/flexmodel-server-dev.jar
+```bash
+./flexmodel-server/mvnw -pl flexmodel-server -am clean package -DskipTests
+cd flexmodel-server
+java -jar target/quarkus-app/quarkus-run.jar
 ```
+
+部署时复制整个 `target/quarkus-app` 目录。Docker Compose 默认使用 JVM 镜像 `cjbi/flexmodel-server`。
 
 审批流程的架构、可靠投递、执行人配置与验证方式见 [表单流程与审批接入](docs/approvals.md)。
 

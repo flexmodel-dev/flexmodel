@@ -7,6 +7,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.sse.*;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
@@ -88,7 +89,11 @@ public class NotificationStream {
     void drop() {
       clients.remove(this);
       if (expiryTask != null) expiryTask.cancel(false);
-      if (!sink.isClosed()) sink.close();
+      try {
+        if (!sink.isClosed()) sink.close();
+      } catch (IOException error) {
+        LOG.debug("关闭通知连接失败", error);
+      }
     }
   }
 

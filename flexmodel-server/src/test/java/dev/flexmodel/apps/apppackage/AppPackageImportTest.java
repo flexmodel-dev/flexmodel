@@ -116,8 +116,8 @@ class AppPackageImportTest {
   }
 
   private boolean transientLock(String error) {
-    if (error == null) return false;
-    return error.contains("locked") || error.contains("正忙") || error.contains("SQLITE_BUSY");
+    return error != null && (error.contains("SQLITE_BUSY") || error.contains("SQLITE_LOCKED")
+      || error.contains("database is locked"));
   }
 
   private void deleteQuietly(String appId) {

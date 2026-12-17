@@ -1,6 +1,6 @@
 package dev.flexmodel.apps.apppackage;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import dev.flexmodel.apps.apppackage.dto.AppPackage.TaskState;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;

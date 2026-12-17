@@ -1,6 +1,6 @@
 package dev.flexmodel.apps.transfer;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import dev.flexmodel.apps.form.AppFieldRules;
 import dev.flexmodel.apps.form.dto.AppFormFieldResponse;
 import dev.flexmodel.apps.form.dto.AppFormResponse;

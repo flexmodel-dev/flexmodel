@@ -1,6 +1,7 @@
 package dev.flexmodel.apps.transfer;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import dev.flexmodel.apps.form.dto.*;
 import dev.flexmodel.apps.record.AppRecordService;
 import dev.flexmodel.apps.transfer.dto.AppTransfer.*;
@@ -19,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AppTransferPlannerTest {
   @TempDir Path directory;
-  ObjectMapper json = new ObjectMapper().findAndRegisterModules();
+  ObjectMapper json = JsonMapper.builder().findAndAddModules().build();
   AppTransferPlanner planner() {
     var planner = new AppTransferPlanner(); planner.json = json; planner.records = new AppRecordService(); return planner;
   }

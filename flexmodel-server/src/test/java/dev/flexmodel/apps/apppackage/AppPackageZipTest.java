@@ -1,6 +1,7 @@
 package dev.flexmodel.apps.apppackage;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import dev.flexmodel.apps.form.dto.AppFormFieldControlRecord;
 import dev.flexmodel.apps.form.dto.AppFormFieldControls;
 import dev.flexmodel.apps.form.dto.AppFormFieldRecord;
@@ -28,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class AppPackageZipTest {
   @TempDir
   Path directory;
-  ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+  ObjectMapper mapper = JsonMapper.builder().findAndAddModules().build();
 
   AppPackageZip zip() {
     var codec = new AppPackageZip();

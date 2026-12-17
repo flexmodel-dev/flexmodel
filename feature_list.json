@@ -1,6 +1,32 @@
 {
   "features": [
     {
+      "id": "feat-206",
+      "name": "Flexmodel UI - 修复生产构建中的 TS6133",
+      "description": "清理边缘函数路由移除后遗留的未使用图标导入，使管理端通过生产构建。",
+      "dependencies": [],
+      "status": "done",
+      "evidence": "2026-12-17：修复前 npm run build 复现 routes.tsx 的 TS6133。修复后 npm run build 和 Node 22.24.0 的强制 TypeScript 编译及 Vite 构建通过。Docker 内 TypeScript 通过，镜像导出因本机 Docker 引擎失去响应未验证。init.sh 的全模块编译和引擎测试通过，附带的 Playwright 31/35，4 项失败均访问已移除的边缘函数页面。"
+    },
+    {
+      "id": "feat-205",
+      "name": "Apps UI - 新增应用卡片排在网格末尾",
+      "description": "应用管理和工作台的全部应用网格将「新增应用」卡片放在现有应用后方，空间足够时紧邻末张应用卡片右侧，空间不足时按网格换行。",
+      "dependencies": [
+        "feat-183"
+      ],
+      "status": "done",
+      "evidence": "2026-12-16 完成。应用管理和工作台 Playwright 14/14，覆盖占位卡片与末张应用同排靠右、点击打开新建弹窗及拖动排序。前端生产构建使用模块内临时目录通过。标准脚本的全模块清洁编译和引擎测试通过，附带的旧管理端 Playwright 为 23/35。"
+    },
+    {
+      "id": "feat-204",
+      "name": "Server - 升级 Quarkus 4 并简化 JVM 部署",
+      "description": "将服务端升级到 Quarkus 4.0.2，迁移 Jackson 3、Jakarta REST 4 和 MCP 扩展，移除 GraalVM Native Image 专用兼容、打包及发布配置。验证 Java 25 JVM 构建和服务端入口。",
+      "dependencies": [],
+      "status": "done",
+      "evidence": "2026-12-16 完成。Maven Wrapper 3.9.16 全模块清洁编译、引擎必需命令以及核心、代码生成、GraphQL 和 SQLite 的 148 项测试通过。服务端定向 64/64，Fast JAR 打包和独立 SQLite 冷启动通过。UBI 10 JVM 镜像在隔离 MySQL 8.0 环境下以 AI 变量缺省、显式留空两种方式启动，系统配置、登录、身份查询和内置模板均通过。两套 Compose 配置渲染、文档站构建和 git diff --check 通过。部署及已知提示见 progress.md。"
+    },
+    {
       "id": "feat-203",
       "name": "Engine - 实体类更新区分全字段与忽略 null",
       "description": "typed DSL 更新/合并链路增加 ignoreNull()：session.dsl().update(Entity.class).values(e).ignoreNull() 忽略实体中 null 字段（保持数据库旧值），不调用时维持全字段覆盖（null 写入 SQL NULL）。TypedDSLMergeBuilder 同步支持。顺手修复 MCP update_record 文档声称部分更新但实际全量覆盖清空未传字段的问题，改调 updateRecordIgnoreNull。",

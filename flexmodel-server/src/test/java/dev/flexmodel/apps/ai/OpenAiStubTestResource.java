@@ -59,8 +59,8 @@ public class OpenAiStubTestResource implements QuarkusTestResourceLifecycleManag
     });
     server.start();
     return Map.of(
-      "quarkus.langchain4j.openai.base-url", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1",
-      "quarkus.langchain4j.openai.api-key", "test-key");
+      "flexmodel.ai.base-url", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1",
+      "flexmodel.ai.api-key", "test-key");
   }
 
   @Override

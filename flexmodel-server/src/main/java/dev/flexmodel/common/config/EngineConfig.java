@@ -85,8 +85,6 @@ public class EngineConfig {
     });
     log.info("Total registered datasources: {}", flexmodelConfig.datasources().keySet());
     SessionFactory sf = builder.build();
-    // 直接注册 BuildItem 实例，绕过 SPI ServiceLoader 机制
-    // 在 GraalVM 原生镜像中 ServiceLoader.load() 无法正确发现 SPI 实现类
     sf.registerBuildItem(new SystemBuildItem());
     if (flexmodelConfig.demoMode()) {
       sf.registerBuildItem(new DevTest());

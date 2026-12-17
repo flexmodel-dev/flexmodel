@@ -1,6 +1,7 @@
 package dev.flexmodel.apps.transfer;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import dev.flexmodel.apps.form.dto.AppFormFieldResponse;
 import dev.flexmodel.apps.transfer.dto.AppTransfer.*;
 import dev.flexmodel.apps.transfer.dto.AppTransfer.CellValue;
@@ -169,8 +170,11 @@ public class AppTransferExcel {
       workbook.write(output);
       if (output.size() > MAX_BYTES) fail("导出文件超过 10 MB，请缩小导出范围");
       return output.toByteArray();
-    } catch (ValidationException error) { throw error; }
-    catch (IOException error) { throw new IllegalStateException("生成 Excel 失败", error); }
+    } catch (ValidationException error) {
+      throw error;
+    } catch (IOException | JacksonException error) {
+      throw new IllegalStateException("生成 Excel 失败", error);
+    }
   }
 
   private String text(Row row, int column) {

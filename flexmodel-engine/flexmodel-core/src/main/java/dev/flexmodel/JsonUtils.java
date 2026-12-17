@@ -1,32 +1,26 @@
 package dev.flexmodel;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.json.JsonReadFeature;
-import com.fasterxml.jackson.databind.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import com.fasterxml.jackson.databind.Module;
-import com.fasterxml.jackson.databind.introspect.JacksonAnnotationIntrospector;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import dev.flexmodel.annotation.ModelClass;
 import dev.flexmodel.supports.jackson.FlexmodelCoreModule;
 import dev.flexmodel.supports.jackson.ModelFieldAnnotationIntrospector;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.json.JsonReadFeature;
+import tools.jackson.databind.DatabindException;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.cfg.EnumFeature;
+import tools.jackson.databind.introspect.JacksonAnnotationIntrospector;
+import tools.jackson.databind.json.JsonMapper;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.ServiceLoader;
-
-import static com.fasterxml.jackson.databind.SerializationFeature.FAIL_ON_EMPTY_BEANS;
 
 /**
  * @author cjbi
  */
 public class JsonUtils {
-
-  private static final Logger log = LoggerFactory.getLogger(JsonUtils.class);
 
   private static final JsonMapper JSON;
 
@@ -41,21 +35,15 @@ public class JsonUtils {
   }
 
   static {
-    JsonMapper.Builder builder = new JsonMapper().rebuild();
-    //
-//        JSON.configure(SerializationFeature.INDENT_OUTPUT, false);
-    //不显示为null的字段
-//    builder.serializationInclusion(JsonInclude.Include.NON_NULL);
-    builder.enable(JsonReadFeature.ALLOW_UNQUOTED_FIELD_NAMES);
-    builder.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-    builder.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
-    builder.disable(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS);
-    builder.disable(FAIL_ON_EMPTY_BEANS);
-    builder.addModule(new JavaTimeModule());
-    builder.addModule(new FlexmodelCoreModule());
-    builder.annotationIntrospector(new ModelFieldAnnotationIntrospector());
-    ServiceLoader.load(Module.class).forEach(builder::addModule);
-    JSON = builder.build();
+    JSON = JsonMapper.builder()
+      .enable(JsonReadFeature.ALLOW_UNQUOTED_PROPERTY_NAMES)
+      .disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+      .disable(SerializationFeature.FAIL_ON_EMPTY_BEANS)
+      .disable(EnumFeature.READ_ENUMS_USING_TO_STRING, EnumFeature.WRITE_ENUMS_USING_TO_STRING)
+      .addModule(new FlexmodelCoreModule())
+      .findAndAddModules()
+      .annotationIntrospector(new ModelFieldAnnotationIntrospector())
+      .build();
 
     // 为 Entity → DTO / DTO → Entity 等 Java 对象间转换构建独立 Mapper，
     // 使用标准 JacksonAnnotationIntrospector 以保持驼峰命名一致
@@ -67,7 +55,7 @@ public class JsonUtils {
   public static String toJsonString(Object obj) {
     try {
       return JSON.writeValueAsString(obj);
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       throw new IllegalArgumentException("Failed to serialize object to JSON", e);
     }
   }
@@ -78,7 +66,7 @@ public class JsonUtils {
         return null;
       }
       return JSON.readValue(jsonString, cls);
-    } catch (IOException e) {
+    } catch (JacksonException e) {
       throw new IllegalArgumentException(e);
     }
   }
@@ -122,7 +110,7 @@ public class JsonUtils {
   public static <T> T updateValue(T target, Object source) {
     try {
       return JSON.updateValue(target, source);
-    } catch (JsonMappingException e) {
+    } catch (DatabindException e) {
       throw new IllegalArgumentException("Failed to update value from source", e);
     }
   }

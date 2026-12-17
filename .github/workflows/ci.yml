@@ -35,7 +35,7 @@ jobs:
           mkdir -p ~/.m2
           cp .github/settings.xml ~/.m2/settings.xml
       - name: Run engine tests
-        run: mvn -B test -pl flexmodel-engine
+        run: ./flexmodel-server/mvnw -B test -pl flexmodel-engine
 
   server-test:
     name: Server tests (Java)
@@ -62,7 +62,7 @@ jobs:
       - name: Run server tests
         # continue-on-error: some tests have known failures (see AGENTS.md)
         continue-on-error: true
-        run: mvn -B test -pl flexmodel-server -am
+        run: ./flexmodel-server/mvnw -B test -pl flexmodel-server -am
 
   ui-e2e-test:
     name: UI E2E tests (Playwright)
@@ -137,41 +137,11 @@ jobs:
           VERSION=$(cat VERSION | tr -d '[:space:]')
           BUILD_VERSION="${VERSION}.${{ github.run_number }}"
           FULL_VERSION="${BUILD_VERSION}-$(git rev-parse --short HEAD)"
-          mvn -B -Dmaven.test.skip=true clean package -pl flexmodel-server -am \
+          ./flexmodel-server/mvnw -B -Dmaven.test.skip=true clean package -pl flexmodel-server -am \
             -Dflexmodel.version=${BUILD_VERSION} \
             -Dquarkus.container-image.build=true \
             -Dquarkus.container-image.push=true \
             -Dquarkus.container-image.image=cjbi/flexmodel-server:${BUILD_VERSION} \
-            -Dquarkus.container-image.additional-tags=latest,${VERSION},${FULL_VERSION},sha-${{ github.sha }} \
-            -Dquarkus.container-image.username=${{ secrets.DOCKER_USERNAME }} \
-            -Dquarkus.container-image.password=${{ secrets.DOCKER_PASSWORD }}
-
-  push-server-native-image:
-    name: Push server native docker image
-    needs: [ engine-test, server-test ]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          submodules: 'recursive'
-          token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Set up JDK 25
-        uses: actions/setup-java@v5
-        with:
-          java-version: '25'
-          distribution: 'temurin'
-          cache: 'maven'
-          cache-dependency-path: '**/pom.xml'
-      - name: Build and push server native image
-        run: |
-          VERSION=$(cat VERSION | tr -d '[:space:]')
-          BUILD_VERSION="${VERSION}.${{ github.run_number }}"
-          FULL_VERSION="${BUILD_VERSION}-$(git rev-parse --short HEAD)"
-          mvn -B -Dmaven.test.skip=true clean package -Pnative -pl flexmodel-server -am \
-            -Dflexmodel.version=${BUILD_VERSION} \
-            -Dquarkus.container-image.build=true \
-            -Dquarkus.container-image.push=true \
-            -Dquarkus.container-image.image=cjbi/flexmodel-server-native:${BUILD_VERSION} \
             -Dquarkus.container-image.additional-tags=latest,${VERSION},${FULL_VERSION},sha-${{ github.sha }} \
             -Dquarkus.container-image.username=${{ secrets.DOCKER_USERNAME }} \
             -Dquarkus.container-image.password=${{ secrets.DOCKER_PASSWORD }}

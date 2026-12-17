@@ -1,7 +1,7 @@
 package dev.flexmodel.apps.template;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
 import dev.flexmodel.apps.apppackage.AppPackageValidator;
 import dev.flexmodel.apps.apppackage.AppPackageZip;
 import dev.flexmodel.apps.template.dto.AppTemplate;
@@ -102,7 +102,9 @@ public class AppTemplateCatalog {
         log.warn("应用模板索引不存在: {}", BASE + "index.json");
         return List.of();
       }
-      AppTemplate.Index index = strict().readValue(input, AppTemplate.Index.class);
+      AppTemplate.Index index = json.readerFor(AppTemplate.Index.class)
+        .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+        .readValue(input);
       if (index == null || index.templates() == null) return List.of();
       return index.templates().stream()
         .filter(Objects::nonNull)
@@ -147,10 +149,6 @@ public class AppTemplateCatalog {
       log.warn("跳过不可用的应用模板 {}: {}", id, error.getMessage());
       return null;
     }
-  }
-
-  private ObjectMapper strict() {
-    return json.copy().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true);
   }
 
   private InputStream bounded(InputStream input) {

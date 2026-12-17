@@ -1,6 +1,7 @@
 package dev.flexmodel.apps.apppackage;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import dev.flexmodel.apps.apppackage.dto.AppPackage.StagedPlan;
 import dev.flexmodel.apps.apppackage.dto.AppPackage.TaskState;
 import io.quarkus.scheduler.Scheduled;
@@ -85,8 +86,8 @@ public class AppPackageStore {
     Path target = plan(id);
     if (!Files.isRegularFile(target)) throw new WebApplicationException("导入预览不存在或已过期，请重新上传", 410);
     try {
-      return json.readValue(target.toFile(), StagedPlan.class);
-    } catch (IOException error) {
+      return json.readValue(target, StagedPlan.class);
+    } catch (JacksonException error) {
       throw new IllegalStateException("无法读取导入预览", error);
     }
   }
@@ -129,12 +130,12 @@ public class AppPackageStore {
     try {
       Path temporary = Files.createTempFile(target.getParent(), "stage-", ".tmp");
       try {
-        json.writeValue(temporary.toFile(), value);
+        json.writeValue(temporary, value);
         Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
       } finally {
         Files.deleteIfExists(temporary);
       }
-    } catch (IOException error) {
+    } catch (IOException | JacksonException error) {
       throw new IllegalStateException("无法保存导入暂存数据", error);
     }
   }
@@ -171,8 +172,8 @@ public class AppPackageStore {
 
   private boolean isActiveTask(Path path) {
     try {
-      return isActiveStatus(json.readValue(path.toFile(), TaskState.class).status());
-    } catch (IOException ignored) {
+      return isActiveStatus(json.readValue(path, TaskState.class).status());
+    } catch (JacksonException ignored) {
       return false;
     }
   }

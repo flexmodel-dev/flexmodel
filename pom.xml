@@ -17,13 +17,13 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.deploy.skip>true</maven.deploy.skip>
         <surefire-plugin.version>3.5.4</surefire-plugin.version>
-        <agroal.version>2.8</agroal.version>
+      <agroal.version>3.2.1</agroal.version>
         <sqlite-jdbc.version>3.45.3.0</sqlite-jdbc.version>
         <graphql-java.version>22.3</graphql-java.version>
         <slf4j.version>2.0.12</slf4j.version>
         <testcontainers.version>1.21.4</testcontainers.version>
         <mongodb-driver.version>5.0.1</mongodb-driver.version>
-        <junit.version>6.0.3</junit.version>
+      <junit.version>6.1.3</junit.version>
         <byte-buddy.version>1.17.1</byte-buddy.version>
         <jakarta.inject-api.version>2.0.1</jakarta.inject-api.version>
         <graphql-java-extended-scalars.version>22.0</graphql-java-extended-scalars.version>
@@ -33,33 +33,16 @@
         <javacc-maven-plugin.version>3.1.1</javacc-maven-plugin.version>
         <java-jwt.version>4.4.0</java-jwt.version>
         <lombok.version>1.18.44</lombok.version>
-        <quarkus-jdbc-sqlite.version>3.0.11</quarkus-jdbc-sqlite.version>
-        <quarkus-mcp-server-http.version>1.12.0</quarkus-mcp-server-http.version>
         <quickjs4j.version>0.1.0</quickjs4j.version>
-      <!--
-        quarkus-poi 传递引入的 zstd-jni 1.5.7-21 在 JDK 22+ 通过 Multi-Release JAR 使用
-        FFM（java.lang.foreign）实现本地绑定。GraalVM Native Image 分析
-        ZstdBinding.compressBound 时无法处理 MethodHandle.linkToNative，导致 native 构建失败：
-        AnalysisError$ParsingError: unexpected input could not be handled: linkToNative。
-        Netty 在 zstd-jni 存在时会启用 zstd 压缩分支，使该路径在 native 构建中可达。
-        固定到未包含 FFM 实现的 1.5.7-6（JNI 绑定）；待 GraalVM 修复
-        （oracle/graal#14860）或 zstd-jni 提供 native-image 兼容实现后可移除。
-      -->
-      <zstd-jni.version>1.5.7-6</zstd-jni.version>
         <compiler-plugin.version>3.15.0</compiler-plugin.version>
         <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
         <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
-      <quarkus.platform.version>3.40.1.2</quarkus.platform.version>
+      <quarkus.platform.version>4.0.2</quarkus.platform.version>
         <jandex-maven-plugin.version>3.2.3</jandex-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.15</jacoco-maven-plugin.version>
     </properties>
     <dependencyManagement>
         <dependencies>
-          <dependency>
-            <groupId>com.github.luben</groupId>
-            <artifactId>zstd-jni</artifactId>
-            <version>${zstd-jni.version}</version>
-          </dependency>
             <dependency>
                 <groupId>io.agroal</groupId>
                 <artifactId>agroal-pool</artifactId>
@@ -148,16 +131,6 @@
                 <scope>provided</scope>
             </dependency>
             <dependency>
-                <groupId>io.quarkiverse.jdbc</groupId>
-                <artifactId>quarkus-jdbc-sqlite</artifactId>
-                <version>${quarkus-jdbc-sqlite.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.quarkiverse.mcp</groupId>
-                <artifactId>quarkus-mcp-server-http</artifactId>
-                <version>${quarkus-mcp-server-http.version}</version>
-            </dependency>
-            <dependency>
                 <groupId>io.roastedroot</groupId>
                 <artifactId>quickjs4j</artifactId>
                 <version>${quickjs4j.version}</version>
@@ -169,7 +142,7 @@
             </dependency>
             <dependency>
                 <groupId>${quarkus.platform.group-id}</groupId>
-              <artifactId>quarkus-bom</artifactId>
+              <artifactId>${quarkus.platform.artifact-id}</artifactId>
               <version>${quarkus.platform.version}</version>
               <type>pom</type>
               <scope>import</scope>
@@ -180,8 +153,15 @@
                 <version>${quarkus.platform.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+          </dependency>
+          <dependency>
+            <groupId>${quarkus.platform.group-id}</groupId>
+            <artifactId>quarkus-mcp-server-bom</artifactId>
+            <version>${quarkus.platform.version}</version>
+            <type>pom</type>
+            <scope>import</scope>
             </dependency>
-            <dependency>
+          <dependency>
                 <groupId>${quarkus.platform.group-id}</groupId>
                 <artifactId>quarkus-amazon-services-bom</artifactId>
                 <version>${quarkus.platform.version}</version>

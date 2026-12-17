@@ -1,6 +1,8 @@
 package dev.flexmodel.system.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import dev.flexmodel.apps.form.dto.AppFieldConfig;
 import dev.flexmodel.apps.form.dto.AppFormFieldOptionResponse;
 
@@ -14,11 +16,11 @@ public record SystemFormFieldRecord(
   String name,
   String label,
   String type,
-  boolean required,
-  boolean locked,
-  boolean extension,
-  boolean virtual,
-  boolean readonly,
+  @JsonSetter(nulls = Nulls.AS_EMPTY) boolean required,
+  @JsonSetter(nulls = Nulls.AS_EMPTY) boolean locked,
+  @JsonSetter(nulls = Nulls.AS_EMPTY) boolean extension,
+  @JsonSetter(nulls = Nulls.AS_EMPTY) boolean virtual,
+  @JsonSetter(nulls = Nulls.AS_EMPTY) boolean readonly,
   List<AppFormFieldOptionResponse> options,
   String referenceForm,
   AppFieldConfig config

@@ -1,16 +1,16 @@
 # AGENTS.md
 
-Flexmodel — 面向下一代应用的统一数据访问层，基于 Java 25 + Quarkus 3 多模块 Maven 项目。
+Flexmodel — 面向下一代应用的统一数据访问层，基于 Java 25 + Quarkus 4 多模块 Maven 项目。
 
 ## 项目结构
 
-| 模块                           | 职责                                                         |
-|--------------------------------|--------------------------------------------------------------|
-| `flexmodel-engine/`            | 核心引擎（codegen、core、graphql、quarkus 适配、maven 插件） |
-| `flexmodel-server/`            | 后端服务（Quarkus 3，REST/GraphQL/SSE/MCP，特性垂直分包）    |
-| `flexmodel-ui/`                | 前端 UI（React + TypeScript + Ant Design v6 + Vite）         |
-| `flexmodel-apps-ui/`           | 零代码前端                                                   |
-| `flexmodel-website/`           | 文档站（Docusaurus）                                         |
+| 模块                 | 职责                                                         |
+|----------------------|--------------------------------------------------------------|
+| `flexmodel-engine/`  | 核心引擎（codegen、core、graphql、quarkus 适配、maven 插件） |
+| `flexmodel-server/`  | 后端服务（Quarkus 4，REST/GraphQL/SSE/MCP，特性垂直分包）    |
+| `flexmodel-ui/`      | 前端 UI（React + TypeScript + Ant Design v6 + Vite）         |
+| `flexmodel-apps-ui/` | 零代码前端                                                   |
+| `flexmodel-website/` | 文档站（Docusaurus）                                         |
 
 ## Startup Workflow
 
@@ -79,7 +79,8 @@ Required checks:
 - **特性垂直分包**：flexmodel-server 按业务特性（auth/flow/data/api/modeling/...）组织代码，每个特性包含 Resource、Service、Repository、DTO
 - **Java 25**：所有模块编译目标为 Java 25（`maven.compiler.release=25`）
 - **多模块构建**：默认构建 `flexmodel-engine` 和 `flexmodel-server`，使用 `-Pwith-ui` 可启用前端模块
-- **Quarkus 3**：后端服务基于 Quarkus 3 框架，开发模式使用 `./mvnw quarkus:dev`
+- **Quarkus 4**：后端服务在 JVM 上运行，使用 Maven 3.9.16 或更高版本。开发模式在 `flexmodel-server` 下运行
+  `./mvnw quarkus:dev`
 
 ## Escalation
 

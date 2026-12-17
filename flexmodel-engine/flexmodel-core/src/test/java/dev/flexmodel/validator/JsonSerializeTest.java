@@ -2,14 +2,18 @@ package dev.flexmodel.validator;
 
 import dev.flexmodel.model.field.*;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import dev.flexmodel.JsonUtils;
 
 import java.util.List;
+import java.util.Set;
 import dev.flexmodel.model.EntityDefinition;
 import dev.flexmodel.model.EnumDefinition;
 import dev.flexmodel.model.EnumElement;
+import dev.flexmodel.model.IndexDefinition;
+import dev.flexmodel.model.NativeQueryDefinition;
+import dev.flexmodel.model.SchemaObject;
+import dev.flexmodel.query.Direction;
 
 /**
  * @author cjbi
@@ -99,5 +103,29 @@ public class JsonSerializeTest {
     Assertions.assertEquals(1, ((Number) deserialized.getElements().get(0).getCode()).intValue());
     Assertions.assertEquals("待支付", deserialized.getElements().get(0).getComment());
     Assertions.assertEquals(2, ((Number) deserialized.getElements().get(1).getCode()).intValue());
+  }
+
+  @Test
+  void indexFieldsSurviveJsonRoundTrip() {
+    EntityDefinition entity = new EntityDefinition("article");
+    var index = new IndexDefinition("article", "by_title").addField("title", Direction.DESC);
+    entity.addIndex(index);
+
+    EntityDefinition deserialized = JsonUtils.parseToObject(JsonUtils.toJsonString(entity), EntityDefinition.class);
+
+    Assertions.assertEquals(index.getFields(), deserialized.getIndex("by_title").getFields());
+  }
+
+  @Test
+  void nativeQuerySurvivesJsonRoundTrip() {
+    String statement = "select * from article where id = ${id}";
+    var query = new NativeQueryDefinition("find_article").setStatement(statement);
+
+    SchemaObject deserialized = JsonUtils.parseToObject(JsonUtils.toJsonString(query), SchemaObject.class);
+    var restored = Assertions.assertInstanceOf(NativeQueryDefinition.class, deserialized);
+
+    Assertions.assertEquals(query.getName(), restored.getName());
+    Assertions.assertEquals(statement, restored.getStatement());
+    Assertions.assertEquals(Set.of("id"), restored.getParameters());
   }
 }

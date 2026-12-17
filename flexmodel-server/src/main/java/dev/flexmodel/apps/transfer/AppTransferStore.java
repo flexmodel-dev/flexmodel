@@ -1,6 +1,7 @@
 package dev.flexmodel.apps.transfer;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -41,17 +42,22 @@ public class AppTransferStore {
     try {
       Path temporary = Files.createTempFile(target.getParent(), "stage-", ".tmp");
       try {
-        json.writeValue(temporary.toFile(), value);
+        json.writeValue(temporary, value);
         Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
       } finally { Files.deleteIfExists(temporary); }
-    } catch (IOException error) { throw new IllegalStateException("无法保存导入预览", error); }
+    } catch (IOException | JacksonException error) {
+      throw new IllegalStateException("无法保存导入预览", error);
+    }
   }
 
   <T> T read(String id, String suffix, Class<T> type) {
     Path target = file(id, suffix);
     if (!Files.isRegularFile(target)) throw new WebApplicationException("导入预览不存在或已过期，请重新上传", 410);
-    try { return json.readValue(target.toFile(), type); }
-    catch (IOException error) { throw new IllegalStateException("无法读取导入预览", error); }
+    try {
+      return json.readValue(target, type);
+    } catch (JacksonException error) {
+      throw new IllegalStateException("无法读取导入预览", error);
+    }
   }
 
   void requireOwner(String appId, String userId, String expectedApp, String expectedUser, long expiresAt) {

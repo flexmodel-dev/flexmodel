@@ -70,7 +70,7 @@ services:
       - flexmodel
   flexmodel-server:
     container_name: ${CONTAINER_NAME_PREFIX}-flexmodel-server
-    image: ${FLEXMODEL_SERVER_IMAGE:-cjbi/flexmodel-server-native:latest}
+    image: ${FLEXMODEL_SERVER_IMAGE:-cjbi/flexmodel-server:latest}
     restart: always
     volumes:
       - ./flexmodel/storage:/deployments/storage

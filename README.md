@@ -30,7 +30,7 @@ Flexmodel 旨在为开发者提供一个开源、灵活且高度可定制的后�
 
 ## 🛠️ 技术栈
 
-- **后端**: Java 25, Quarkus 3, Maven, QuickJS, Agroal.
+- **后端**: Java 25, Quarkus 4, Maven, QuickJS, Agroal.
 - **前端**: React, TypeScript, Ant Design v6, Tailwind CSS, Vite, @xyflow/react, ECharts, Monaco Editor.
 - **协议**: REST API, GraphQL, MCP, WebSocket, SSE.
 

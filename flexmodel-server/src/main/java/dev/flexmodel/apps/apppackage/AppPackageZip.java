@@ -1,13 +1,15 @@
 package dev.flexmodel.apps.apppackage;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.type.CollectionType;
 import dev.flexmodel.apps.form.dto.AppFormRecord;
 import dev.flexmodel.apps.navigation.dto.AppNavRecord;
 import dev.flexmodel.common.ValidationException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectReader;
+import tools.jackson.databind.type.CollectionType;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -40,8 +42,6 @@ public class AppPackageZip {
   @Inject
   public ObjectMapper json;
 
-  private ObjectMapper strict;
-
   /**
    * 包内容：结构文件 + 可选记录数据 + 原始字节（用于摘要）。
    */
@@ -56,15 +56,6 @@ public class AppPackageZip {
     Map<String, List<Map<String, Object>>> data,
     Map<String, byte[]> rawFiles
   ) {
-  }
-
-  private synchronized ObjectMapper strict() {
-    if (strict == null) {
-      strict = json.copy()
-        .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true)
-        .configure(DeserializationFeature.FAIL_ON_TRAILING_TOKENS, true);
-    }
-    return strict;
   }
 
   /**
@@ -182,44 +173,40 @@ public class AppPackageZip {
     throw new ValidationException("应用包包含未知文件: " + name);
   }
 
-  private Content parse(Map<String, byte[]> files) throws IOException {
-    ObjectMapper mapper = strict();
-    Manifest manifest = parseValue(mapper, files.get(MANIFEST_FILE), Manifest.class);
-    AppInfo app = parseValue(mapper, files.get(APP_FILE), AppInfo.class);
-    List<AppFormRecord> forms = parseList(mapper, files.get(FORMS_FILE), AppFormRecord.class);
-    List<AppNavRecord> navigation = parseList(mapper, files.get(NAVIGATION_FILE), AppNavRecord.class);
-    List<WorkbenchExport> workbenches = parseList(mapper, files.get(WORKBENCHES_FILE), WorkbenchExport.class);
-    List<AuthorizationExport> authorizations = parseList(mapper, files.get(AUTHORIZATIONS_FILE), AuthorizationExport.class);
+  private Content parse(Map<String, byte[]> files) {
+    ObjectReader reader = json.reader().with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
+      DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    Manifest manifest = parseValue(reader.forType(Manifest.class), files.get(MANIFEST_FILE));
+    AppInfo app = parseValue(reader.forType(AppInfo.class), files.get(APP_FILE));
+    List<AppFormRecord> forms = parseList(reader, files.get(FORMS_FILE), AppFormRecord.class);
+    List<AppNavRecord> navigation = parseList(reader, files.get(NAVIGATION_FILE), AppNavRecord.class);
+    List<WorkbenchExport> workbenches = parseList(reader, files.get(WORKBENCHES_FILE), WorkbenchExport.class);
+    List<AuthorizationExport> authorizations = parseList(reader, files.get(AUTHORIZATIONS_FILE), AuthorizationExport.class);
     @SuppressWarnings("unchecked")
-    List<Map<String, Object>> flows = parseValue(mapper, files.get(FLOWS_FILE), List.class);
+    List<Map<String, Object>> flows = parseValue(reader.forType(List.class), files.get(FLOWS_FILE));
     Map<String, List<Map<String, Object>>> data = new LinkedHashMap<>();
     for (var entry : files.entrySet()) {
       if (!entry.getKey().startsWith(DATA_DIRECTORY)) continue;
       String formName = entry.getKey().substring(DATA_DIRECTORY.length(), entry.getKey().length() - ".json".length());
-      DataFile file = parseValue(mapper, entry.getValue(), DataFile.class);
+      DataFile file = parseValue(reader.forType(DataFile.class), entry.getValue());
       data.put(formName, file.rows() == null ? List.of() : file.rows());
     }
     return new Content(manifest, app, forms, navigation, workbenches,
       flows == null ? List.of() : flows, authorizations, data, files);
   }
 
-  private <T> T parseValue(ObjectMapper mapper, byte[] bytes, Class<T> type) throws IOException {
+  private <T> T parseValue(ObjectReader reader, byte[] bytes) {
     try {
-      return mapper.readValue(bytes, type);
-    } catch (IOException error) {
+      return reader.readValue(bytes);
+    } catch (JacksonException error) {
       String message = String.valueOf(error.getMessage()).split("\n")[0];
       throw new ValidationException("应用包 JSON 结构不合法: " + message, error);
     }
   }
 
-  private <T> List<T> parseList(ObjectMapper mapper, byte[] bytes, Class<T> type) throws IOException {
-    CollectionType listType = mapper.getTypeFactory().constructCollectionType(List.class, type);
-    try {
-      return mapper.readValue(bytes, listType);
-    } catch (IOException error) {
-      String message = String.valueOf(error.getMessage()).split("\n")[0];
-      throw new ValidationException("应用包 JSON 结构不合法: " + message, error);
-    }
+  private <T> List<T> parseList(ObjectReader reader, byte[] bytes, Class<T> type) {
+    CollectionType listType = reader.typeFactory().constructCollectionType(List.class, type);
+    return parseValue(reader.forType(listType), bytes);
   }
 
   /**

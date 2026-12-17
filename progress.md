@@ -1,3 +1,37 @@
+## Flexmodel UI 生产构建修复（2026-12-17，feat-206）
+
+- 删除 `flexmodel-ui/src/routes.tsx` 中唯一且未使用的 `CodeOutlined` 导入。修改前 `npm run build` 复现了第 14 行的
+  TS6133，修改后构建通过。Windows 用 Node 22.24.0 另行强制运行 `tsc -b --force` 和 `vite build`，两项均通过。
+- `docker build --progress=plain .` 在 `node:22-alpine` 构建阶段完成 `npm ci` 和 TypeScript 编译。Vite 生成产物期间本机
+  Docker 引擎 API 返回 500，完整镜像导出未验证。
+- `./init.sh` 的全模块编译和引擎测试通过。Playwright 31/35，4 项失败均访问已移除的边缘函数页面。
+
+## Apps UI - 新增应用卡片排在网格末尾（2026-12-16，feat-205）
+
+- 共享 `AppGrid` 将「新增应用」占位卡片渲染在最后一张应用卡片之后。应用管理和工作台「所有」页签均随网格宽度自动换行。
+- `npx playwright test --project apps-reorder --project workbench` 通过 14 项。新增回归用例验证同排右侧位置及新建弹窗。前端
+  `npm run build` 首次因 Windows 默认临时目录的 esbuild 文件清理权限失败，改用模块内临时目录后通过。
+- `init.sh` 的全模块清洁编译和引擎测试通过。脚本附带的旧管理端 `flexmodel-ui` Playwright 为 23/35，失败涉及导航超时和已移除的边缘函数页面。
+
+## 服务端升级 Quarkus 4.0.2（2026-12-16，feat-204）
+
+- Java 25 服务端升级到 Quarkus 4.0.2，迁移 Jackson 3.1.9 和 Jakarta REST 4，MCP 采用平台管理的 3.0.0.Alpha1。补充索引字段与原生查询模型的
+  JSON 往返回归。JDBC 连接池从当前应用的类加载器发现驱动，以支持 Quarkus 重新加载。
+- 服务端 Maven Wrapper 与 CI 使用 Maven 3.9.16。AI 连接信息由 Flexmodel
+  的可选配置接收，缺省连接信息的处理由服务端流式模型生产器负责。系统表单元数据中缺省或为空的可选标记采用 `false`。
+- 服务端集中使用 JVM Fast JAR、UBI 10 镜像和对应的 Compose 默认镜像。清理 Native Image 的反射与资源注册、Quartz 替换、Maven
+  构建、Dockerfile 和 CI 发布作业。Excel 使用 Apache POI，数据库使用直接 JDBC 驱动。构建只过滤 `application.properties`
+  的版本占位符，6 个内置模板 ZIP 的哈希与源文件一致。
+- 升级后全模块清洁编译和 `mvn test -pl flexmodel-engine` 通过。显式执行引擎核心、代码生成、GraphQL 和 SQLite 集成测试，共
+  148 项通过，复测日志中无原生查询模型解析错误。文档站构建和类型检查、两套 Compose 配置渲染及 `git diff --check` 通过。
+- 服务端定向 64/64，覆盖应用包实际导入、Excel、表单元数据、MCP 初始化与工具调用、SSE 重放、AI 未配置接口和使用本地模型桩的流式工具调用。最终
+  Fast JAR 在独立 SQLite 目录中以缺省 AI 配置冷启动，系统配置、OpenAPI 3.1、6 个内置模板与未授权 MCP 请求返回 401 均已验证。
+- 从最终产物构建 UBI 10 JVM 镜像。隔离 MySQL 8.0 在三个 AI 环境变量均缺省和均留空时都能启动，系统配置、登录、身份查询、内置模板和非
+  root 日志写入均通过。MySQL 空库初始化仍提示 `platform.fml` 中两个既有索引超过 InnoDB 的长度限制。验证使用临时数据和本地
+  AI 桩，未发布镜像或变更现有部署。
+- Quarkus 3 基线的 `init.sh` 后端步骤通过，附带的旧管理端 Playwright 为 30/35，失败集中在 4 项已移除的边缘函数页面用例和 1
+  项项目设置导航超时。OpenAI 兼容接口继续发送 `max_tokens`，LangChain4j 因而仍提示配置弃用。浏览器跨域 MCP 的受信任来源由部署端配置。
+
 ## Apps - 功能权限结构重构与 MCP 支持（feat-202 后续，2026-11-21）
 
 - 结构优化：`featurePermissions` 从 `AppFormLayoutRecord` 移到 `AppFormRecord` 顶层（与 `readScope` 同级），

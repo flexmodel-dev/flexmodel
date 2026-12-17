@@ -5,6 +5,7 @@ import dev.flexmodel.apps.ai.dto.AiDtos.Robot;
 import dev.flexmodel.apps.form.AppFormService;
 import dev.flexmodel.apps.form.dto.AppFormFieldResponse;
 import dev.flexmodel.apps.form.dto.AppFormResponse;
+import dev.flexmodel.common.FlexmodelConfig;
 import dev.flexmodel.common.InternalServerException;
 import io.quarkiverse.langchain4j.runtime.aiservice.ChatEvent;
 import io.smallrye.mutiny.Multi;
@@ -13,7 +14,6 @@ import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
-import org.eclipse.microprofile.config.ConfigProvider;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +35,8 @@ public class AssistantAgent {
   AppService apps;
   @Inject
   AppFormService forms;
+  @Inject
+  FlexmodelConfig config;
   @Any
   @Inject
   Instance<AssistantChat> assistant;
@@ -44,7 +46,7 @@ public class AssistantAgent {
    *                      为空表示无应用上下文（跨应用模式）
    */
   public Multi<ChatEvent> stream(List<String> contextAppIds, String robotId, String conversationId, Robot robot, String content) {
-    if (!modelConfigured()) {
+    if (config.ai().configuredApiKey().isEmpty()) {
       throw new InternalServerException("AI 模型未配置，请在系统设置中配置模型服务");
     }
     return assistant.get().stream(conversationKey(robotId, conversationId),
@@ -53,14 +55,6 @@ public class AssistantAgent {
 
   private static String conversationKey(String robotId, String conversationId) {
     return robotId + ":" + conversationId;
-  }
-
-  private boolean modelConfigured() {
-    // 扩展在未设置 api-key 时默认填充 "dummy"，同样视为未配置。
-    String apiKey = ConfigProvider.getConfig()
-      .getOptionalValue("quarkus.langchain4j.openai.api-key", String.class)
-      .orElse("");
-    return apiKey != null && !apiKey.isBlank() && !"dummy".equals(apiKey);
   }
 
   private String systemPrompt(List<String> appIds, Robot robot) {

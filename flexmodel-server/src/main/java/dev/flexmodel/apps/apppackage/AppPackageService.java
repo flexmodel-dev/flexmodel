@@ -1,6 +1,7 @@
 package dev.flexmodel.apps.apppackage;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import dev.flexmodel.JsonUtils;
 import dev.flexmodel.apps.AppRepository;
 import dev.flexmodel.apps.apppackage.AppPackageValidator.Result;
@@ -148,7 +149,7 @@ public class AppPackageService {
   private long write(Path staged, Content content) {
     try {
       return packages.write(staged, content);
-    } catch (IOException error) {
+    } catch (IOException | JacksonException error) {
       throw new IllegalStateException("无法写出应用包", error);
     }
   }
@@ -262,7 +263,7 @@ public class AppPackageService {
         snapshot.put("flows", flows);
         snapshot.put("authorizations", authorizations);
         return sha256(mapper.writeValueAsBytes(snapshot));
-      } catch (IOException error) {
+      } catch (JacksonException error) {
         throw new IllegalStateException("无法生成结构摘要", error);
       }
     }

@@ -56,7 +56,6 @@ public class SessionFactory {
     this.modelRegistry = initializeModelRegistry(defaultSchemaProvider);
     this.failsafe = failsafe;
     this.writeInterceptors = List.copyOf(writeInterceptors);
-//    processBuildItem();
   }
 
   private ModelRegistry initializeModelRegistry(SchemaProvider schemaProvider) {
@@ -68,17 +67,6 @@ public class SessionFactory {
       throw new IllegalArgumentException("Unsupported SchemaProvider");
     }
   }
-
-  /**
-   * 处理构建步骤的项目
-   */
-//  void processBuildItem() {
-//    // 将BuildItem脚本加载到内存中（通过 SPI ServiceLoader）
-//    memoryScriptManager.loadScriptsFromBuildItems();
-//
-//    // 将内存中的脚本应用到缓存和数据库
-//    memoryScriptManager.getSchemaNames().forEach(this::applyBuildItemSchemas);
-//  }
 
   /**
    * 将指定 schema 的 BuildItem 配置应用到缓存和数据库中。
@@ -429,20 +417,12 @@ public class SessionFactory {
   }
 
   /**
-   * 直接注册 BuildItem 实例，绕过 SPI ServiceLoader 机制。
-   * <p>
-   * 在 GraalVM 原生镜像中，ServiceLoader 的 SPI 服务注册机制可能不可靠。
-   * 此方法允许调用方直接传入已实例化的 BuildItem 对象，
-   * 避免对 ServiceLoader 的依赖。
-   * </p>
+   * 注册 BuildItem 并应用其模型定义和初始化数据。
    *
    * @param buildItem 要注册的 BuildItem 实例
    */
   public void registerBuildItem(BuildItem buildItem) {
     memoryScriptManager.loadScriptFromBuildItem(buildItem);
-    // 立即将加载的 schema 应用到缓存和数据库
-    // 因为 processBuildItem() 在构造函数中已执行过，此方法调用时
-    // buildItem 是新追加的，需要独立触发应用逻辑
     applyBuildItemSchemas(buildItem.getSchemaName(), buildItem.getPreservedRuntimeModels());
   }
 

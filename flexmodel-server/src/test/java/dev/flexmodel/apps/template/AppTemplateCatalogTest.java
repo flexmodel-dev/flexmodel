@@ -1,7 +1,8 @@
 package dev.flexmodel.apps.template;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import dev.flexmodel.apps.apppackage.AppPackageValidator;
 import dev.flexmodel.apps.apppackage.AppPackageValidator.Result;
 import dev.flexmodel.apps.apppackage.AppPackageZip;
@@ -32,8 +33,9 @@ class AppTemplateCatalogTest {
     "organizations", List.of());
   private static final Set<String> PLATFORM_ROLES = Set.of("admin", "developer");
 
-  private final ObjectMapper json = new ObjectMapper().findAndRegisterModules()
-    .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true);
+  private final ObjectMapper json = JsonMapper.builder().findAndAddModules()
+    .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+    .build();
 
   private AppTemplateCatalog catalog() {
     AppTemplateCatalog catalog = new AppTemplateCatalog();

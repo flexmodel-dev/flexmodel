@@ -64,6 +64,21 @@ public interface FlexmodelConfig extends Serializable {
   @WithName("jwt")
   JwtConfig jwt();
 
+  AiConfig ai();
+
+  interface AiConfig {
+
+    Optional<String> baseUrl();
+
+    Optional<String> apiKey();
+
+    Optional<String> model();
+
+    default Optional<String> configuredApiKey() {
+      return apiKey().filter(key -> !key.isBlank() && !"dummy".equals(key));
+    }
+  }
+
   interface DatasourceConfig {
 
     @WithName("db-kind")

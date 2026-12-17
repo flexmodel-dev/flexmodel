@@ -3,21 +3,11 @@ package dev.flexmodel.codegen;
 import dev.flexmodel.JsonUtils;
 
 import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 /**
- * Object serialization utilities.
- * <p>
- * Uses Jackson JSON serialization (wrapped in Base64) instead of Java native
- * serialization ({@link ObjectOutputStream}/{@link ObjectInputStream}) to avoid
- * {@code serialVersionUID} incompatibility between JDK versions. JDK classes
- * like {@link java.util.HashMap} and {@link java.util.ArrayList} change their
- * {@code serialVersionUID} across releases, which breaks deserialization when
- * the codegen JDK differs from the runtime JDK (e.g., in GraalVM native-image).
- * </p>
+ * Encodes model definitions and seed data as Base64 JSON for generated Java sources.
  *
  * @author cjbi
  */

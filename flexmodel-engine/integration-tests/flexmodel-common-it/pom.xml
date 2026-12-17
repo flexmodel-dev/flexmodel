@@ -10,11 +10,6 @@
   <artifactId>flexmodel-common-it</artifactId>
   <dependencies>
     <dependency>
-      <groupId>com.fasterxml.jackson.core</groupId>
-      <artifactId>jackson-databind</artifactId>
-      <version>${jackson.version}</version>
-    </dependency>
-    <dependency>
       <groupId>dev.flexmodel</groupId>
       <artifactId>flexmodel-core</artifactId>
       <version>${project.version}</version>

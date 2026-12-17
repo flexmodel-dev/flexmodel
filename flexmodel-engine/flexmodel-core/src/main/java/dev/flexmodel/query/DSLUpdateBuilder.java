@@ -5,6 +5,7 @@ import dev.flexmodel.session.Session;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * DSL更新构建器
@@ -53,6 +54,13 @@ public class DSLUpdateBuilder {
   public DSLUpdateBuilder values(Map<String, Object> values) {
     this.values.putAll(values);
     return this;
+  }
+
+  /**
+   * 移除所有值为 null 的字段（供 typed 构建器的 ignoreNull 使用）
+   */
+  void removeNullValues() {
+    values.values().removeIf(Objects::isNull);
   }
 
   /**

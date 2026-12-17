@@ -1,13 +1,12 @@
 package dev.flexmodel.supports.jackson;
 
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.JsonSerializer;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.module.SimpleModule;
 import dev.flexmodel.model.*;
 import dev.flexmodel.model.field.*;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.module.SimpleModule;
 
-import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 
@@ -26,6 +25,7 @@ public class FlexmodelCoreModule extends SimpleModule {
     // Field
     setMixInAnnotation(TypedField.class, TypedFieldMixIn.class);
     setMixInAnnotation(StringField.class, TypedFieldMixIn.class);
+    setMixInAnnotation(TextField.class, TypedFieldMixIn.class);
     setMixInAnnotation(FloatField.class, TypedFieldMixIn.class);
     setMixInAnnotation(IntField.class, TypedFieldMixIn.class);
     setMixInAnnotation(LongField.class, TypedFieldMixIn.class);
@@ -40,20 +40,13 @@ public class FlexmodelCoreModule extends SimpleModule {
     setMixInAnnotation(IndexDefinition.class, IndexMixIn.class);
 
     // Date类型序列化
-    addSerializer(Date.class, new JsonSerializer<>() {
+    addSerializer(Date.class, new ValueSerializer<>() {
       @Override
-      public void serialize(Date date, JsonGenerator g, SerializerProvider provider) throws IOException {
+      public void serialize(Date date, JsonGenerator g, SerializationContext context) {
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.sss");
         g.writeString(sdf.format(date));
       }
     });
 
-//    addSerializer(ProxyInterface.class, LazyObjectSerializer.INSTANCE);
-
-  }
-
-  @Override
-  public void setupModule(SetupContext context) {
-    super.setupModule(context);
   }
 }

@@ -1,5 +1,7 @@
 package dev.flexmodel.model;
 
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import dev.flexmodel.query.Direction;
 
 import java.io.Serializable;
@@ -38,6 +40,12 @@ public class IndexDefinition implements Serializable {
 
   public List<Field> getFields() {
     return fields;
+  }
+
+  @JsonSetter(nulls = Nulls.SKIP)
+  private void setFields(List<Field> fields) {
+    this.fields.clear();
+    this.fields.addAll(fields);
   }
 
   public boolean containsField(String fieldName) {

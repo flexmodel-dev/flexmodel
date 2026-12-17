@@ -1,11 +1,12 @@
 package dev.flexmodel.supports.jackson;
 
-import com.fasterxml.jackson.databind.PropertyName;
-import com.fasterxml.jackson.databind.introspect.Annotated;
-import com.fasterxml.jackson.databind.introspect.AnnotatedField;
-import com.fasterxml.jackson.databind.introspect.AnnotatedMethod;
-import com.fasterxml.jackson.databind.introspect.JacksonAnnotationIntrospector;
 import dev.flexmodel.annotation.ModelField;
+import tools.jackson.databind.PropertyName;
+import tools.jackson.databind.cfg.MapperConfig;
+import tools.jackson.databind.introspect.Annotated;
+import tools.jackson.databind.introspect.AnnotatedField;
+import tools.jackson.databind.introspect.AnnotatedMethod;
+import tools.jackson.databind.introspect.JacksonAnnotationIntrospector;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,8 +23,8 @@ import java.util.List;
 public class ModelFieldAnnotationIntrospector extends JacksonAnnotationIntrospector {
 
   @Override
-  public PropertyName findNameForSerialization(Annotated annotated) {
-    PropertyName name = super.findNameForSerialization(annotated);
+  public PropertyName findNameForSerialization(MapperConfig<?> config, Annotated annotated) {
+    PropertyName name = super.findNameForSerialization(config, annotated);
     if (name != null && !name.isEmpty()) {
       return name;
     }
@@ -31,8 +32,8 @@ public class ModelFieldAnnotationIntrospector extends JacksonAnnotationIntrospec
   }
 
   @Override
-  public PropertyName findNameForDeserialization(Annotated annotated) {
-    PropertyName name = super.findNameForDeserialization(annotated);
+  public PropertyName findNameForDeserialization(MapperConfig<?> config, Annotated annotated) {
+    PropertyName name = super.findNameForDeserialization(config, annotated);
     if (name != null && !name.isEmpty()) {
       return name;
     }
@@ -45,8 +46,8 @@ public class ModelFieldAnnotationIntrospector extends JacksonAnnotationIntrospec
    * DTO 序列化的驼峰名能被实体正确接受。
    */
   @Override
-  public List<PropertyName> findPropertyAliases(Annotated a) {
-    List<PropertyName> fromSuper = super.findPropertyAliases(a);
+  public List<PropertyName> findPropertyAliases(MapperConfig<?> config, Annotated a) {
+    List<PropertyName> fromSuper = super.findPropertyAliases(config, a);
     PropertyName modelFieldName = findModelFieldName(a);
     if (modelFieldName == null) {
       return fromSuper;

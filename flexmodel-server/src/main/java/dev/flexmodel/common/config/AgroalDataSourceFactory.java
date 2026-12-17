@@ -1,23 +1,19 @@
 package dev.flexmodel.common.config;
 
-import com.mysql.cj.jdbc.MysqlDataSource;
 import io.agroal.api.AgroalDataSource;
 import io.agroal.api.configuration.supplier.AgroalConnectionFactoryConfigurationSupplier;
 import io.agroal.api.configuration.supplier.AgroalConnectionPoolConfigurationSupplier;
 import io.agroal.api.configuration.supplier.AgroalDataSourceConfigurationSupplier;
 import io.agroal.api.security.NamePrincipal;
 import io.agroal.api.security.SimplePassword;
-import org.sqlite.SQLiteDataSource;
 
+import java.sql.Driver;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.util.ServiceLoader;
 
 /**
  * Agroal 连接池工厂，统一管理 DataSource 的创建与池化参数配置。
- * <p>
- * 在 native image 中，通过 {@link AgroalConnectionFactoryConfigurationSupplier#connectionProviderClass(Class)}
- * 直接指定厂商 DataSource 类，由 Agroal 内部实例化并调用其 getConnection()，
- * 完全绕过 DriverManager SPI，避免 GraalVM 反射缺失问题。
  *
  * @author cjbi
  */
@@ -50,16 +46,11 @@ public final class AgroalDataSourceFactory {
 
   private static AgroalDataSource buildDataSource(String url, String username, String password,
                                                   Duration maxLifetime, Duration reapTimeout) {
-    Class<?> providerClass = resolveProviderClass(url);
-
     AgroalDataSourceConfigurationSupplier config = new AgroalDataSourceConfigurationSupplier();
     AgroalConnectionPoolConfigurationSupplier poolConfig = config.connectionPoolConfiguration();
     AgroalConnectionFactoryConfigurationSupplier factoryConfig = poolConfig.connectionFactoryConfiguration();
 
     factoryConfig.jdbcUrl(url);
-    if (providerClass != null) {
-      factoryConfig.connectionProviderClass(providerClass);
-    }
     if (username != null && !username.isEmpty()) {
       factoryConfig.principal(new NamePrincipal(username));
     }
@@ -78,31 +69,16 @@ public final class AgroalDataSourceFactory {
     poolConfig.validationTimeout(Duration.ofSeconds(3));     // validationTimeout
 
     try {
+      // Quarkus 重新加载应用时，DriverManager 可能只保留上一个类加载器注册的驱动。
+      for (Driver driver : ServiceLoader.load(Driver.class, AgroalDataSourceFactory.class.getClassLoader())) {
+        if (driver.acceptsURL(url)) {
+          factoryConfig.connectionProviderClass(driver.getClass());
+          break;
+        }
+      }
       return AgroalDataSource.from(config);
     } catch (SQLException e) {
       throw new RuntimeException("Failed to create AgroalDataSource: " + e.getMessage(), e);
     }
-  }
-
-  /**
-   * 根据 JDBC URL 返回对应的厂商 DataSource 类。
-   * <p>
-   * 在 native image 中，通过 connectionProviderClass 直接提供 DataSource 类，
-   * Agroal 会使用 DataSource 模式（而非 Driver 模式），由 PropertyInjector
-   * 反射注入 url/user/password 等属性，完全绕过 DriverManager SPI。
-   *
-   * @return DataSource 类，或 null（回退到 Agroal 默认 DriverManager 方式）
-   */
-  static Class<?> resolveProviderClass(String url) {
-    if (url == null) {
-      return null;
-    }
-    if (url.startsWith("jdbc:sqlite:")) {
-      return SQLiteDataSource.class;
-    }
-    if (url.startsWith("jdbc:mysql:") || url.startsWith("jdbc:mariadb:")) {
-      return MysqlDataSource.class;
-    }
-    return null;
   }
 }

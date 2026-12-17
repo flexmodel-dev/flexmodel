@@ -1,6 +1,7 @@
 package dev.flexmodel.realtime;
 
 import dev.flexmodel.JsonUtils;
+import dev.flexmodel.apps.dataauthorization.AppRawDataAccess;
 import dev.flexmodel.project.ProjectService;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
@@ -38,12 +39,18 @@ public class RealtimeWebSocket {
   @Inject
   ProjectService projectService;
 
+  @Inject
+  AppRawDataAccess appRawDataAccess;
+
   @OnOpen
   public void onOpen(Session session, @PathParam("projectId") String projectId) {
     // resolveDatabaseName → findProject 触发 @CacheResult 拦截器，
     // CacheResultInterceptor 内部使用 Uni.await().indefinitely() 会阻塞当前线程，
     // 但 WebSocket @OnOpen 默认在 Vert.x event loop 上执行，禁止阻塞 → 必须 offload 到 worker 线程池。
-    Uni.createFrom().item(() -> projectService.resolveDatabaseName(projectId))
+    Uni.createFrom().item(() -> {
+        appRawDataAccess.requireNonAppProject(projectId);
+        return projectService.resolveDatabaseName(projectId);
+      })
       .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
       .subscribe().with(
         schemaName -> {

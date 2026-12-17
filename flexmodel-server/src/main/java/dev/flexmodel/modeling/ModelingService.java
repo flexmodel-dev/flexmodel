@@ -1,5 +1,6 @@
 package dev.flexmodel.modeling;
 
+import dev.flexmodel.apps.dataauthorization.AppRawDataAccess;
 import dev.flexmodel.graphql.dto.GraphQLRefreshEvent;
 import dev.flexmodel.common.NotFoundException;
 import dev.flexmodel.common.SessionContext;
@@ -35,15 +36,24 @@ public class ModelingService {
   @Inject
   EventBus eventBus;
 
+  @Inject
+  AppRawDataAccess appRawDataAccess;
+
   private String resolveDatabaseName(String projectId) {
-    String databaseName = sessionContext.getProjectDatabaseName();
-    return databaseName != null ? databaseName : projectService.resolveDatabaseName(projectId);
+    if (projectId != null && projectId.equals(sessionContext.getProjectId())) {
+      String databaseName = sessionContext.getProjectDatabaseName();
+      if (databaseName != null) {
+        return databaseName;
+      }
+    }
+    return projectService.resolveDatabaseName(projectId);
   }
 
   public List<SchemaObject> findModels(String projectId) {
     boolean showSystemModels = isShowSystemModels(projectId);
     return modelService.findAll(projectId, resolveDatabaseName(projectId))
       .stream()
+      .filter(s -> !s.getName().equals("f_runtime_message"))
       .filter(s -> showSystemModels || !ModelService.isSystemModel(s))
       .toList();
   }
@@ -77,6 +87,12 @@ public class ModelingService {
     SchemaObject created = modelService.createModel(projectId, resolveDatabaseName(projectId), model);
     eventBus.publish("graphql.refresh", new GraphQLRefreshEvent());
     return created;
+  }
+
+  public SchemaObject saveModel(String projectId, SchemaObject model) {
+    SchemaObject saved = modelService.saveModel(projectId, resolveDatabaseName(projectId), model);
+    eventBus.publish("graphql.refresh", new GraphQLRefreshEvent());
+    return saved;
   }
 
   public void dropModel(String projectId, String modelName) {
@@ -144,6 +160,7 @@ public class ModelingService {
   }
 
   public Boolean executeFml(String projectId, String fml) throws ParseException {
+    appRawDataAccess.requireNonAppProject(projectId);
     Boolean result = modelService.executeFml(projectId, resolveDatabaseName(projectId), fml);
     eventBus.publish("graphql.refresh", new GraphQLRefreshEvent());
     return result;
